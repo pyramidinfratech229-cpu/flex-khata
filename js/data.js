@@ -84,7 +84,7 @@ async function writeMany(list, statusId) {
 
 /* ---------- activity log ---------- */
 const LOG_NAMES = {
-  customers: 'Customer',
+  customers: 'Party',
   products: 'Product',
   docs: 'Bill',
   payments: 'Payment',
@@ -188,7 +188,7 @@ function askDelete(kind, id) {
     return;
   }
   const names = {
-    customer: 'customer (with all its bills and payments)',
+    customer: 'party (with all its bills, payments and purchase bills)',
     product: 'product',
     doc: 'bill',
     payment: 'payment',
@@ -218,8 +218,22 @@ function askDelete(kind, id) {
             list.push({ col: 'payments', id: p.id, doc: undefined });
             np++;
           }
+        let npu = 0;
+        for (const p of Object.values(S.purchases))
+          if (p.cust === id) {
+            list.push({ col: 'purchases', id: p.id, doc: undefined });
+            npu++;
+          }
         list.push({ col: 'customers', id, doc: undefined });
-        text = 'Customer: ' + (c ? c.company : id) + ' — deleted together with ' + nb + ' bills and ' + np + ' payments';
+        text =
+          'Party: ' +
+          (c ? c.company : id) +
+          ' — deleted together with ' +
+          nb +
+          ' bills and ' +
+          np +
+          ' payments' +
+          (npu ? ' and ' + npu + ' purchase bills' : '');
       } else {
         const col = { product: 'products', doc: 'docs', payment: 'payments', purchase: 'purchases', stock: 'stock', cash: 'cash' }[kind];
         const d = S[col][id];

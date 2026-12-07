@@ -30,6 +30,16 @@ async function loadSamples() {
     { id: 'c_s2', company: '(Sample) Om Sai Printers', name: 'Suresh', phone: '90000 00002', city: 'Vashi', credit: 7, opening: 0 },
     { id: 'c_s3', company: '(Sample) Pixel Point Advertising', name: 'Imran', phone: '90000 00003', city: 'Nerul', credit: 30, opening: 0 },
     { id: 'c_s4', company: '(Sample) New Era Signs', name: 'Deepak', phone: '90000 00004', city: 'Panvel', credit: 15, opening: 12000 },
+    {
+      id: 'c_s5',
+      company: '(Sample) Flex Supplier Pvt. Ltd.',
+      name: 'Mehta',
+      phone: '90000 00005',
+      city: 'Bhiwandi',
+      credit: 30,
+      opening: 0,
+      group: 'creditor',
+    },
   ];
   for (const c of C) put('customers', { gst: '', addr: '', note: '', openingDate: day(60), created: day(60), sample: true, ...c });
 
@@ -101,7 +111,7 @@ async function loadSamples() {
   // bills — same arithmetic as the challan screen: rolls × sq.ft per roll × rate
   const item = (p, qty) => {
     const per = p.unit === 'roll' ? p.sqft : p.unit === 'sqft' ? 1 : 0;
-    const sqft = p.unit === 'pcs' ? 0 : Math.round(qty * per * 100) / 100;
+    const { sqft, amount } = lineCalc(p.unit, qty, per, p.rate);
     return {
       pid: p.id,
       name: p.name,
@@ -112,7 +122,7 @@ async function loadSamples() {
       per,
       sqft,
       rate: p.rate,
-      amount: Math.round((p.unit === 'pcs' ? qty * p.rate : sqft * p.rate) * 100) / 100,
+      amount,
     };
   };
   const bill = (id, kind, no, cust, ago, items, extra) => {
@@ -162,30 +172,52 @@ async function loadSamples() {
   pay('pm_s2', 'S-RC-02', 'c_s2', 12, 17627, 'UPI', [{ id: 'inv_s1', amount: 17627 }], 'UPI ref sample');
   pay('pm_s3', 'S-RC-03', 'c_s3', 2, 15000, 'Cash', []);
 
-  // one supplier bill
+  // supplier bills (Sundry Creditor): an older one entered by amount, and one with items — its 10 rolls go into
+  // stock by themselves
   put('purchases', {
     id: 'pu_s1',
     no: 'S-PB-01',
+    cust: 'c_s5',
     supplier: '(Sample) Flex Supplier Pvt. Ltd.',
-    ref: 'S-PB-01',
+    ref: 'LP/01234',
     by: '',
     date: day(30),
     due: day(15),
+    items: [],
+    sub: 0,
     amount: 450000,
     paid: 200000,
-    note: '30 rolls',
+    note: '30 rolls, before the app',
     created: at(30, 12),
     sample: true,
   });
+  const buy = (p, qty, rate) => ({ ...item(p, qty), rate, amount: lineCalc(p.unit, qty, item(p, qty).per, rate).amount });
+  const puItems = [buy(P.flex, 10, 4.2)];
+  put('purchases', {
+    id: 'pu_s2',
+    no: 'S-PB-02',
+    cust: 'c_s5',
+    supplier: '(Sample) Flex Supplier Pvt. Ltd.',
+    ref: 'LP/01301',
+    by: '',
+    date: day(15),
+    due: day(-15),
+    items: puItems,
+    sub: puItems[0].amount,
+    amount: puItems[0].amount,
+    paid: 0,
+    note: '',
+    created: at(15, 10),
+    sample: true,
+  });
 
-  // godown: opening count, one stock-in, and yesterday's count — 1 roll of Normal Flex short on purpose
+  // godown: opening count, the purchase bill above (10 rolls in), and yesterday's count — 1 roll of Normal Flex short on purpose
   const stock = (id, kind, p, ago, qty, hour, extra) =>
     put('stock', { id, kind, date: day(ago), pid: p.id, name: p.name, qty, by: '', created: at(ago, hour), sample: true, ...extra });
   stock('sk_s1', 'count', P.flex, 45, 20, 9);
   stock('sk_s2', 'count', P.star, 45, 10, 9);
   stock('sk_s3', 'count', P.back, 45, 6, 9);
   stock('sk_s4', 'count', P.eye, 45, 40, 9);
-  stock('sk_s5', 'in', P.flex, 15, 10, 10, { head: 'Purchase', party: '(Sample) Flex Supplier Pvt. Ltd.', note: '' });
   stock('sk_s6', 'count', P.flex, 1, 24, 19);
   stock('sk_s7', 'count', P.star, 1, 9, 19);
 
@@ -220,7 +252,9 @@ async function removeSamples() {
   const st = $('st-sample-status');
   $('st-sample').disabled = true;
   const isSample = (col, d) =>
-    d.sample || ((col === 'docs' || col === 'payments') && S.customers[d.cust]?.sample) || (col === 'stock' && S.products[d.pid]?.sample);
+    d.sample ||
+    ((col === 'docs' || col === 'payments' || col === 'purchases') && S.customers[d.cust]?.sample) ||
+    (col === 'stock' && S.products[d.pid]?.sample);
   const list = [];
   for (const col of ['stock', 'cash', 'docs', 'payments', 'purchases', 'customers', 'products'])
     for (const d of Object.values(S[col])) if (isSample(col, d)) list.push({ col, id: d.id, doc: undefined });

@@ -26,6 +26,19 @@ function stockIndex() {
     for (const i of d.items)
       if (i.pid) add(i.pid, { date: d.date, created: d.created || '', kind: 'sale', qty: Number(i.qty || 0), id: d.id, doc: d });
   }
+  // a purchase bill with items brings those goods in — no separate Stock In entry is needed for it
+  for (const p of Object.values(S.purchases))
+    for (const i of p.items || [])
+      if (i.pid)
+        add(i.pid, {
+          date: p.date,
+          created: p.created || '',
+          kind: 'in',
+          qty: Number(i.qty || 0),
+          id: p.id,
+          pur: p,
+          entry: { head: 'Purchase bill ' + (p.ref || p.no || ''), party: p.supplier, note: '' },
+        });
   for (const pid in idx) idx[pid].sort((a, b) => moveKey(a).localeCompare(moveKey(b)));
   return idx;
 }
@@ -244,7 +257,7 @@ function openStockEntry(kind, id) {
   const heads = isIn ? STOCK_IN_HEADS : STOCK_OUT_HEADS;
   const prodName = e ? S.products[e.pid]?.name || e.name || '' : '';
   modal(`<h3>${e ? 'Edit ' : ''}${isIn ? 'Stock In — goods received in the godown' : 'Stock Out — not a sale'}</h3>
-    ${isIn ? '' : '<p class="help">Only for goods that leave without a challan for a known reason (damage, sample, own use). Anything sold must go on a challan.</p>'}
+    ${isIn ? '<p class="help">For goods that arrive without a purchase bill (opening stock, return from a party). A purchase bill with items (Purchases screen) adds its goods to stock by itself — do not enter it here again.</p>' : '<p class="help">Only for goods that leave without a challan for a known reason (damage, sample, own use). Anything sold must go on a challan.</p>'}
     <div class="grid">
       <label><span class="req">Date</span><input type="date" id="f-date" value="${e ? e.date : today()}"></label>
       <label><span>${isIn ? 'Source' : 'Reason'}</span><select id="f-head">${heads.map((h) => `<option${e && e.head === h ? ' selected' : ''}>${h}</option>`).join('')}</select></label>

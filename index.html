@@ -27,6 +27,7 @@
       <div class="tiles">
         <div class="tile bad"><div class="eyebrow">Total Outstanding</div><div class="v num" id="t-out">₹0</div></div>
         <div class="tile warn"><div class="eyebrow">Overdue Parties</div><div class="v num" id="t-overdue">0</div></div>
+        <div class="tile"><div class="eyebrow">Payable to suppliers</div><div class="v num" id="t-pay">₹0</div><div class="small muted" id="t-pay-sub"></div></div>
         <div class="tile"><div class="eyebrow">Today's Bills</div><div class="v num" id="t-chal">0</div><div class="small muted num" id="t-chal-amt"></div></div>
         <div class="tile"><div class="eyebrow">Sq.ft sold today</div><div class="v num" id="t-sqft">0</div><div class="small muted num" id="t-sqft-m"></div></div>
         <div class="tile good"><div class="eyebrow">Collected Today</div><div class="v num" id="t-coll">₹0</div></div>
@@ -45,12 +46,13 @@
 
     <!-- CUSTOMERS -->
     <section id="v-customers">
-      <div class="head"><div><div class="eyebrow">Parties</div><h2>Customers</h2></div>
-        <div class="actions"><button onclick="exportCustomers()">Excel</button><button class="pri" onclick="openCustomer()">+ New Customer</button></div></div>
+      <div class="head"><div><div class="eyebrow">Sundry Debtors · Sundry Creditors</div><h2>Parties</h2></div>
+        <div class="actions"><button onclick="exportCustomers()">Excel</button><button onclick="openCustomer(null,'',null,'creditor')">+ New Supplier</button><button class="pri" onclick="openCustomer()">+ New Customer</button></div></div>
       <div class="card flush">
-        <div class="toolbar"><input type="search" id="custSearch" placeholder="Search by name, company, phone, GSTIN…" oninput="renderCustomers()"><select id="custFilter" onchange="renderCustomers()"><option value="all">All</option><option value="due">With balance</option><option value="overdue">Overdue only</option></select></div>
-        <div class="tablewrap"><table id="custTable"><thead><tr><th>Company / Party</th><th>Contact</th><th class="r">Credit days</th><th class="r">Sq.ft bought</th><th class="r">Balance</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
-        <div class="empty" id="custEmpty" hidden><b>No customers yet</b><span>Click "+ New Customer" above. Enter the company name, phone, GSTIN, address and credit days.</span></div>
+        <div class="toolbar"><input type="search" id="custSearch" placeholder="Search by name, company, phone, GSTIN…" oninput="renderCustomers()"><select id="custFilter" onchange="renderCustomers()"><option value="all">All parties</option><option value="debtor">Sundry Debtors (customers)</option><option value="creditor">Sundry Creditors (suppliers)</option><option value="due">With balance</option><option value="overdue">Overdue only</option></select></div>
+        <div class="small" id="custSummary" style="padding:0 16px 10px"></div>
+        <div class="tablewrap"><table id="custTable"><thead><tr><th>Company / Party</th><th>Contact</th><th class="r">Credit days</th><th class="r">Sq.ft</th><th class="r">Balance</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="empty" id="custEmpty" hidden><b>No parties yet</b><span>Customers who take goods on credit are Sundry Debtors; suppliers you buy from on credit are Sundry Creditors. Click "+ New Customer" or "+ New Supplier" above.</span></div>
       </div>
     </section>
 
@@ -83,7 +85,7 @@
           <div class="eyebrow" style="margin-bottom:6px">Items — enter rolls; sq.ft and amount multiply automatically</div>
           <div class="line-head"><span>Product</span><span>HSN</span><span>Qty</span><span>Sq.ft/unit</span><span>Total sq.ft</span><span>Rate</span><span style="text-align:right">Amount</span><span></span></div>
           <div class="lines" id="ch-lines"></div>
-          <div class="row" style="margin-top:8px"><button class="sm" onclick="addLine()">+ Add item</button><span class="help">Qty = rolls (or pcs). Sq.ft/unit comes from the product and can be changed for a short roll. For cut pieces pick a "per sq.ft" product and type the sq.ft as qty.</span></div>
+          <div class="row" style="margin-top:8px"><button class="sm" onclick="addLine()">+ Add item</button><span class="help">Qty = rolls (or pcs). Sq.ft/unit comes from the product and can be changed for a short roll. For cut pieces pick a "per sq.ft" product and type the sq.ft as qty. Sq.ft is not compulsory: for a standee, frame or any item priced per piece leave it blank — amount = qty × rate.</span></div>
         </div>
         <div class="grid">
           <label class="wide"><span>Note (printed on the document)</span><textarea id="ch-note"></textarea></label>
@@ -142,40 +144,48 @@
       <div class="head"><div><div class="eyebrow">Account</div><h2>Ledger</h2></div>
         <div class="actions"><button onclick="ledgerPDF()" id="lg-export">PDF</button><button onclick="ledgerXLSX()" id="lg-xlsx">Excel</button><button onclick="copyLedgerText()" id="lg-copy">Copy as text</button></div></div>
       <div class="card">
-        <label><span>Select customer</span><div class="pick"><input id="lg-cust" placeholder="Party name…" autocomplete="off"><ul id="lg-cust-list" hidden></ul></div></label>
+        <label><span>Select party (customer or supplier)</span><div class="pick"><input id="lg-cust" placeholder="Party name…" autocomplete="off"><ul id="lg-cust-list" hidden></ul></div></label>
         <div id="lg-summary" hidden>
           <div class="tiles">
-            <div class="tile"><div class="eyebrow">Total Billed (Debit)</div><div class="v num" id="lg-debit">₹0</div></div>
-            <div class="tile good"><div class="eyebrow">Total Received (Credit)</div><div class="v num" id="lg-credit">₹0</div></div>
-            <div class="tile bad"><div class="eyebrow">Balance</div><div class="v num" id="lg-bal">₹0</div></div>
+            <div class="tile"><div class="eyebrow" id="lg-debit-l">Total Billed (Debit)</div><div class="v num" id="lg-debit">₹0</div></div>
+            <div class="tile good"><div class="eyebrow" id="lg-credit-l">Total Received (Credit)</div><div class="v num" id="lg-credit">₹0</div></div>
+            <div class="tile bad"><div class="eyebrow" id="lg-bal-l">Balance</div><div class="v num" id="lg-bal">₹0</div></div>
             <div class="tile warn"><div class="eyebrow">Oldest due</div><div class="v num" id="lg-days">—</div></div>
-            <div class="tile"><div class="eyebrow">Sq.ft bought</div><div class="v num" id="lg-sqft">0</div></div>
+            <div class="tile"><div class="eyebrow" id="lg-sqft-l">Sq.ft bought</div><div class="v num" id="lg-sqft">0</div></div>
           </div>
-          <div class="row" style="margin-top:10px"><span id="lg-info" class="small muted"></span><span style="flex:1"></span><button class="sm" onclick="editCustomerFromLedger()">Edit customer</button><button class="sm" onclick="go('payment',lgCust)">+ Payment</button><button class="sm" onclick="newDoc('DC',lgCust)">+ Challan</button><button class="sm" onclick="newDoc('INV',lgCust)">+ Invoice</button></div>
+          <div class="row" style="margin-top:10px"><span id="lg-info" class="small muted"></span><span style="flex:1"></span><span class="row" id="lg-actions"></span></div>
         </div>
       </div>
       <div class="card flush" id="lg-card" hidden>
-        <div class="tablewrap"><table id="lg-table"><thead><tr><th>Date</th><th>Particulars</th><th class="r">Debit (goods)</th><th class="r">Credit (payment)</th><th class="r">Balance</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="tablewrap"><table id="lg-table"><thead id="lg-head"><tr><th>Date</th><th>Particulars</th><th class="r">Debit (goods)</th><th class="r">Credit (payment)</th><th class="r">Balance</th><th></th></tr></thead><tbody></tbody></table></div>
       </div>
       <div class="card flush" id="lg-pending" hidden>
-        <h3>Unpaid bills (oldest paid first)</h3>
-        <div class="tablewrap"><table id="lg-pend-table"><thead><tr><th>Bill</th><th>Date</th><th class="r">Total</th><th class="r">Received</th><th class="r">Pending</th><th class="r">Days</th></tr></thead><tbody></tbody></table></div>
+        <h3 id="lg-pend-title">Unpaid bills (oldest paid first)</h3>
+        <div class="tablewrap"><table id="lg-pend-table"><thead id="lg-pend-head"><tr><th>Bill</th><th>Date</th><th class="r">Total</th><th class="r">Received</th><th class="r">Pending</th><th class="r">Days</th></tr></thead><tbody></tbody></table></div>
       </div>
     </section>
 
     <!-- PURCHASES -->
     <section id="v-purchases">
-      <div class="head"><div><div class="eyebrow">Suppliers · Bills Payable</div><h2 id="puTitle">Purchase Bills</h2></div></div>
+      <div class="head"><div><div class="eyebrow">Sundry Creditors · Bills Payable</div><h2 id="puTitle">Purchase Bills</h2></div></div>
       <div class="card">
         <div class="grid">
-          <label class="wide"><span class="req">Supplier</span><input id="pu-sup" list="supList" placeholder="PV Media Vision Pvt. Ltd."><datalist id="supList"></datalist></label>
-          <label><span>Supplier's bill no. (optional)</span><input id="pu-ref" placeholder="LP/26-27/01234"></label>
+          <label class="wide"><span class="req">Supplier (Sundry Creditor)</span><div class="pick"><input id="pu-sup" placeholder="Supplier name — pick from the list or type a new one" autocomplete="off"><ul id="pu-sup-list" hidden></ul></div><span class="small muted" id="pu-bal"></span></label>
+          <label><span>Supplier's bill no.</span><input id="pu-ref" placeholder="LP/26-27/01234"></label>
           <label><span>Our entry no.</span><input id="pu-no" class="num" readonly></label>
           <label><span class="req">Bill date</span><input type="date" id="pu-date"></label>
           <label><span>Due date</span><input type="date" id="pu-due"></label>
-          <label><span class="req">Bill amount (₹)</span><input type="number" id="pu-amt" min="0" step="0.01"></label>
+        </div>
+        <div style="margin-top:12px">
+          <div class="eyebrow" style="margin-bottom:6px">Items bought — they give the amount and go into stock</div>
+          <div class="line-head"><span>Product</span><span>HSN</span><span>Qty</span><span>Sq.ft/unit</span><span>Total sq.ft</span><span>Rate</span><span style="text-align:right">Amount</span><span></span></div>
+          <div class="lines" id="pu-lines"></div>
+          <div class="row" style="margin-top:8px"><button class="sm" onclick="addLine(undefined,'pu-lines',recalcPuLines)">+ Add item</button><span class="help">Pick the product so the rolls are added to stock. Leave the items empty for a bill entered by amount only (an old bill, a service). Total sq.ft: <b class="num" id="pu-sqft">0</b></span></div>
+        </div>
+        <div class="grid" style="margin-top:12px">
+          <label><span class="req">Bill amount (₹)</span><input type="number" id="pu-amt" min="0" step="0.01"><span class="small muted" id="pu-amt-hint"></span></label>
           <label><span>Paid so far (₹)</span><input type="number" id="pu-paid" min="0" step="0.01" value="0"></label>
-          <label class="wide"><span>Note (material, rolls, sq.ft…)</span><input id="pu-note"></label>
+          <label class="wide"><span>Note</span><input id="pu-note"></label>
         </div>
         <div class="form-foot"><span class="status" id="pu-status"></span><div class="row end"><button id="pu-cancel" onclick="resetPurchase()" hidden>Cancel edit</button><button class="pri" id="pu-save" onclick="savePurchase()">Save Bill</button></div></div>
       </div>
@@ -183,7 +193,7 @@
         <h3>Purchase bills</h3>
         <div class="toolbar"><input type="search" id="puSearch" placeholder="Supplier or ref…" oninput="renderPurchases()"><select id="puFilter" onchange="renderPurchases()"><option value="pending">Pending only</option><option value="all">All</option></select><button class="sm" onclick="purchasesPDF()">PDF</button><button class="sm" onclick="purchasesXLSX()">Excel</button></div>
         <div class="tablewrap"><table id="puTable"><thead><tr><th>Date</th><th>Ref No.</th><th>Supplier</th><th class="r">Amount</th><th class="r">Paid</th><th class="r">Pending</th><th>Due on</th><th class="r">Overdue</th><th></th></tr></thead><tbody></tbody></table></div>
-        <div class="empty" id="puEmpty" hidden><b>No purchase bills yet</b><span>Enter supplier bills here; "Bills Payable" report and Purchase Register come from this.</span></div>
+        <div class="empty" id="puEmpty" hidden><b>No purchase bills yet</b><span>Enter every supplier bill here with the items bought. The supplier goes under Sundry Creditors; the "Bills Payable" report, the Purchase Register and the stock register come from this.</span></div>
       </div>
     </section>
 
@@ -248,6 +258,7 @@
           <label><span>To</span><input type="date" id="rp-to" onchange="renderReport()"></label>
           <label id="rp-party-wrap" hidden><span>Party</span><div class="pick"><input id="rp-cust" placeholder="Party name…" autocomplete="off"><ul id="rp-cust-list" hidden></ul></div></label>
           <label id="rp-sort-wrap"><span>Sort</span><select id="rp-sort" onchange="renderReport()"><option value="date">Date</option><option value="party">Party</option><option value="overdue">Most overdue</option><option value="amount">Amount</option></select></label>
+          <label id="rp-view-wrap" hidden><span>Show</span><select id="rp-view" onchange="renderReport()"><option value="all">All entries (bill-wise)</option><option value="month">Monthly summary</option></select></label>
         </div>
       </div>
       <div class="card flush">

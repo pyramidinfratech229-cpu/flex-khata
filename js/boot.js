@@ -38,8 +38,18 @@ attachPicker('rp-cust', 'rp-cust-list', (id) => {
   rpCust = id;
   renderReport();
 });
+attachPicker(
+  'pu-sup',
+  'pu-sup-list',
+  (id) => {
+    puCust = id;
+    showPuBal();
+  },
+  { group: 'creditor' },
+);
 resetDoc();
 resetPayment();
+resetPurchase();
 route();
 
 (async () => {

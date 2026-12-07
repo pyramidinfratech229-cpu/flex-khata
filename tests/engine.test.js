@@ -322,3 +322,131 @@ test('cash book: cash sits with whoever received it until handed over or spent',
   assert.equal(total, 10000 + 5000 + 2500 + 1000 - 3000); // handovers do not change the total
   assert.deepEqual(plain(c.cashHolders()).sort(), ['Office', 'Old entry user', 'Partner A', 'Ravi']);
 });
+
+test('a line without sq.ft (standee, frame, free-typed item) is priced per piece: qty × rate', () => {
+  const c = load();
+  assert.deepEqual(plain(c.lineCalc('roll', 2, ROLL, 5.5)), { sqft: 4822, amount: 26521 });
+  assert.deepEqual(plain(c.lineCalc('roll', 3, 0, 850)), { sqft: 0, amount: 2550 }); // sq.ft left blank → per piece
+  assert.deepEqual(plain(c.lineCalc('roll', 3, '', 850)), { sqft: 0, amount: 2550 });
+  assert.deepEqual(plain(c.lineCalc('pcs', 4, 2411, 150)), { sqft: 0, amount: 600 }); // a piece never has sq.ft
+  assert.deepEqual(plain(c.lineCalc('sqft', 500, 1, 7.5)), { sqft: 500, amount: 3750 });
+  assert.equal(c.unitLabel({ unit: 'roll', sqft: 0 }), 'pcs');
+  assert.equal(c.unitLabel({ unit: 'roll', sqft: 2411 }), 'roll');
+  assert.equal(c.unitLabel({ unit: 'sqft', sqft: 500 }), 'sq.ft');
+});
+
+test('supplier (Sundry Creditor): bills are credit, paid is debit, balance is payable; overdue by due date', () => {
+  const c = load();
+  const purchase = (id, cust, ago, amount, paid, extra = {}) => ({
+    id,
+    no: id.toUpperCase(),
+    ref: id.toUpperCase(),
+    cust,
+    supplier: 'Supplier',
+    date: day(ago),
+    due: day(ago - 30),
+    amount,
+    paid,
+    items: [],
+    created: ts(ago, 12),
+    ...extra,
+  });
+  c.__load({
+    customers: {
+      s: { id: 's', company: 'Supplier', group: 'creditor', credit: 30, opening: 5000, openingDate: day(90) },
+      a: { id: 'a', company: 'Alpha', credit: 15 },
+      old: { id: 'old', company: 'Old Supplier', group: 'creditor' },
+    },
+    purchases: byId([
+      purchase('pb1', 's', 60, 100000, 100000), // paid in full
+      purchase('pb2', 's', 40, 50000, 20000), // 30,000 pending, due 10 days ago
+      purchase('pb3', 's', 5, 26521, 0, { items: [item('flex', 2, 5.5)] }), // due in 25 days
+      purchase('pb4', null, 10, 7000, 0, { cust: undefined, supplier: 'old supplier' }), // older entry, linked by name
+    ]),
+    docs: byId([doc('dc1', 'DC', 'a', 0, [item('flex', 1, 11)])]),
+  });
+  const l = plain(c.supplierLedger('s'));
+  assert.equal(l.group, 'creditor');
+  assert.equal(l.credit, 5000 + 100000 + 50000 + 26521);
+  assert.equal(l.debit, 120000);
+  assert.equal(l.bal, 5000 + 30000 + 26521);
+  assert.deepEqual(
+    l.rows.map((r) => [r.no, r.bal]),
+    [
+      ['Opening', 5000],
+      ['PB1', 105000],
+      ['Paid', 5000],
+      ['PB2', 55000],
+      ['Paid', 35000],
+      ['PB3', 61521],
+    ],
+  );
+  assert.deepEqual(
+    l.pending.map((p) => [p.no, p.left]),
+    [
+      ['PB2', 30000],
+      ['PB3', 26521],
+    ],
+  );
+  assert.equal(l.status, 'overdue');
+  assert.equal(l.overBy, 10);
+  assert.equal(l.sqft, 2 * ROLL);
+  // a bill entered before parties had groups is found by the supplier name
+  assert.equal(plain(c.supplierLedger('old')).bal, 7000);
+  // partyLedger picks the right side; a customer's ledger is unchanged and receivable totals skip suppliers
+  assert.equal(plain(c.partyLedger('s')).group, 'creditor');
+  assert.equal(plain(c.partyLedger('a')).group, 'debtor');
+  assert.equal(plain(c.partyLedger('a')).bal, 26521);
+  const L = plain(c.allLedgers());
+  assert.equal(
+    Object.values(L)
+      .filter((x) => x.group !== 'creditor')
+      .reduce((a, x) => a + x.bal, 0),
+    26521,
+  );
+});
+
+test('stock: a purchase bill with items brings the goods in, like a Stock In', () => {
+  const c = load();
+  const products = { flex: { id: 'flex', name: 'Flex 10 ft', unit: 'roll', sqft: ROLL, rate: 5.5 } };
+  const stock = byId([{ id: 's1', kind: 'count', date: day(20), pid: 'flex', qty: 5, created: ts(20, 9) }]);
+  const purchases = byId([
+    {
+      id: 'pb1',
+      no: 'PB-0001',
+      ref: 'LP/1',
+      cust: 's',
+      supplier: 'Supplier',
+      date: day(10),
+      amount: 101262,
+      paid: 0,
+      items: [item('flex', 10, 4.2)],
+      created: ts(10, 11),
+    },
+    {
+      id: 'pb2',
+      no: 'PB-0002',
+      ref: 'LP/2',
+      cust: 's',
+      supplier: 'Supplier',
+      date: day(8),
+      amount: 1000,
+      paid: 0,
+      items: [],
+      created: ts(8, 11),
+    }, // amount only: no stock
+  ]);
+  const docs = byId([doc('dc1', 'DC', 'a', 2, [item('flex', 3, 5.5)])]);
+  c.__load({
+    customers: { s: { id: 's', company: 'Supplier', group: 'creditor' }, a: { id: 'a', company: 'Alpha' } },
+    products,
+    stock,
+    purchases,
+    docs,
+  });
+  const s = plain(c.stockOf(c.stockIndex().flex));
+  assert.equal(s.bal, 5 + 10 - 3);
+  assert.equal(s.inQty, 10);
+  assert.equal(s.saleQty, 3);
+  assert.equal(s.rows.find((r) => r.kind === 'in').entry.head, 'Purchase bill LP/1');
+});

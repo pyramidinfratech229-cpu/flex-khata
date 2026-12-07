@@ -183,9 +183,9 @@ function docPDF(d) {
     n + 1,
     i.name + (i.desc ? '\n' + i.desc : ''),
     i.hsn,
-    fx(i.qty) + ' ' + (i.unit === 'roll' ? 'roll' : i.unit === 'pcs' ? 'pcs' : 'sq.ft'),
-    i.unit === 'roll' ? fx(i.per) : '',
-    i.unit === 'pcs' ? '' : fx(i.sqft),
+    fx(i.qty) + ' ' + unitLabel(i),
+    i.sqft ? fx(i.per) : '',
+    i.sqft ? fx(i.sqft) : '',
     rs2(i.rate),
     rs2(i.amount),
   ]);
@@ -349,7 +349,7 @@ function paymentsPDF() {
 
 /* ---------- ledger PDF / Excel ---------- */
 function ledgerRows(id) {
-  const l = custLedger(id);
+  const l = partyLedger(id);
   return { l, rows: l.rows.map((r) => [fmtD(r.date), r.label, r.debit ? rs2(r.debit) : '', r.credit ? rs2(r.credit) : '', rs2(r.bal)]) };
 }
 function ledgerPDF() {
@@ -372,7 +372,7 @@ function ledgerPDF() {
 function ledgerXLSX() {
   if (!lgCust) return;
   const c = S.customers[lgCust];
-  const l = custLedger(lgCust);
+  const l = partyLedger(lgCust);
   xlsxSave('Ledger_' + c.company.replace(/[^\w]+/g, '_') + '.xlsx', [
     {
       name: 'Ledger',
@@ -517,8 +517,8 @@ function dayReportPDF() {
         cname(d.cust),
         i.name,
         i.hsn,
-        fx(i.qty) + ' ' + (i.unit === 'roll' ? 'roll' : i.unit),
-        i.unit === 'pcs' ? '' : fx(i.sqft),
+        fx(i.qty) + ' ' + unitLabel(i),
+        i.sqft ? fx(i.sqft) : '',
         rs2(i.rate),
         rs2(i.amount),
       ]),

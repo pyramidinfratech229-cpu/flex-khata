@@ -800,3 +800,6 @@ label > span.req::after {
   top: 2px;
   right: calc(50% - 30px);
 }
+#rp-table td:first-child {
+  white-space: nowrap;
+}
