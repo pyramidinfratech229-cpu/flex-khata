@@ -3,7 +3,7 @@
 /* ---------- render ---------- */
 function renderAll() {
   const L = allLedgers();
-  const over = Object.values(L).filter((l) => l.status === 'overdue').length;
+  const over = Object.values(L).filter((l) => isDebtorLedger(l) && l.status === 'overdue').length;
   document.querySelectorAll('[data-pill="dashboard"]').forEach((p) => {
     p.textContent = over;
     p.hidden = !over;
@@ -42,8 +42,17 @@ function renderDashboard(L) {
   const t = today(),
     month = t.slice(0, 7);
   $('todayLabel').textContent = 'Today · ' + fmtD(t);
-  $('t-out').textContent = inr(Object.values(L).reduce((a, l) => a + Math.max(l.bal, 0), 0));
-  $('t-overdue').textContent = Object.values(L).filter((l) => l.status === 'overdue').length;
+  const debtors = Object.values(L).filter(isDebtorLedger),
+    creditors = Object.values(L).filter((l) => !isDebtorLedger(l));
+  $('t-out').textContent = inr(debtors.reduce((a, l) => a + Math.max(l.bal, 0), 0));
+  $('t-overdue').textContent = debtors.filter((l) => l.status === 'overdue').length;
+  $('t-pay').textContent = inr(creditors.reduce((a, l) => a + Math.max(l.bal, 0), 0));
+  const payOver = creditors.filter((l) => l.status === 'overdue').length;
+  $('t-pay-sub').textContent = payOver
+    ? payOver + ' supplier' + (payOver > 1 ? 's' : '') + ' overdue'
+    : creditors.length
+      ? creditors.length + ' suppliers'
+      : '';
   const td = Object.values(S.docs).filter((d) => d.date === t);
   $('t-chal').textContent = td.length;
   $('t-chal-amt').textContent = td.length ? inr(td.filter(isDebit).reduce((a, d) => a + d.total, 0)) : '';
@@ -71,7 +80,7 @@ function renderDashboard(L) {
     .join(' · ');
   renderAlerts();
   const due = Object.entries(L)
-    .filter(([id, l]) => l.bal > 0.5)
+    .filter(([id, l]) => isDebtorLedger(l) && l.bal > 0.5)
     .sort((a, b) => b[1].overBy - a[1].overBy || b[1].bal - a[1].bal)
     .slice(0, 15);
   $('dueList').innerHTML = due.length
@@ -118,16 +127,25 @@ function renderCustomers(L) {
   const list = Object.values(S.customers)
     .filter((c) => {
       const l = L[c.id];
+      if (f === 'debtor' && !isDebtorLedger(l)) return false;
+      if (f === 'creditor' && isDebtorLedger(l)) return false;
       if (f === 'due' && l.bal <= 0.5) return false;
       if (f === 'overdue' && l.status !== 'overdue') return false;
       return !q || [c.company, c.name, c.phone, c.gst, c.city].join(' ').toLowerCase().includes(q);
     })
     .sort((a, b) => L[b.id].overBy - L[a.id].overBy || L[b.id].bal - L[a.id].bal);
   $('custEmpty').hidden = !S.ready || Object.keys(S.customers).length > 0;
+  const all = Object.values(L),
+    recv = all.filter(isDebtorLedger),
+    pay = all.filter((l) => !isDebtorLedger(l));
+  $('custSummary').innerHTML = all.length
+    ? `<span class="chip dim">Sundry Debtors</span> ${recv.length} ${recv.length === 1 ? 'party' : 'parties'} · receivable <b class="num">${inr(recv.reduce((a, l) => a + Math.max(l.bal, 0), 0))}</b> &nbsp; <span class="chip warn">Sundry Creditors</span> ${pay.length} ${pay.length === 1 ? 'supplier' : 'suppliers'} · payable <b class="num">${inr(pay.reduce((a, l) => a + Math.max(l.bal, 0), 0))}</b>`
+    : '';
   $('custTable').querySelector('tbody').innerHTML = list
     .map((c) => {
-      const l = L[c.id];
-      return `<tr class="clickable" onclick="go('ledger','${c.id}')"><td><b>${esc(c.company)}</b>${c.name ? '<div class="small muted">' + esc(c.name) + '</div>' : ''}${c.gst ? '<div class="small muted num">' + esc(c.gst) + '</div>' : ''}</td><td>${esc(c.phone || '')}<div class="small muted">${esc(c.city || '')}</div></td><td class="r num">${c.credit ?? settings().credit}</td><td class="r num">${fx(l.sqft)}</td><td class="r num"><b>${inr(l.bal)}</b></td><td>${chip(l)}</td><td><button class="sm" onclick="event.stopPropagation();openCustomer('${c.id}')">Edit</button></td></tr>`;
+      const l = L[c.id],
+        cr = !isDebtorLedger(l);
+      return `<tr class="clickable" onclick="go('ledger','${c.id}')"><td><b>${esc(c.company)}</b> <span class="chip ${cr ? 'warn' : 'dim'}">${cr ? 'Creditor' : 'Debtor'}</span>${c.name ? '<div class="small muted">' + esc(c.name) + '</div>' : ''}${c.gst ? '<div class="small muted num">' + esc(c.gst) + '</div>' : ''}</td><td>${esc(c.phone || '')}<div class="small muted">${esc(c.city || '')}</div></td><td class="r num">${c.credit ?? settings().credit}</td><td class="r num">${fx(l.sqft)}</td><td class="r num"><b>${inr(l.bal)}</b><div class="small muted">${cr ? 'you owe' : 'owes you'}</div></td><td>${chip(l)}</td><td><button class="sm" onclick="event.stopPropagation();openCustomer('${c.id}')">Edit</button></td></tr>`;
     })
     .join('');
 }
@@ -232,27 +250,34 @@ function renderSettings() {
   }
 }
 
-/* ---------- customer picker ---------- */
-function attachPicker(inputId, listId, onPick) {
+/* ---------- party picker ---------- */
+// opts.group = 'creditor' on the purchase screen: suppliers are listed first and a new name is filed as a supplier
+function attachPicker(inputId, listId, onPick, opts = {}) {
   const inp = $(inputId),
     ul = $(listId);
+  const want = opts.group || 'debtor';
   let idx = -1;
   const show = () => {
     const q = inp.value.toLowerCase().trim();
     const list = Object.values(S.customers)
       .filter((c) => !q || (c.company + ' ' + (c.name || '') + ' ' + (c.phone || '')).toLowerCase().includes(q))
-      .sort((a, b) => a.company.localeCompare(b.company))
+      .sort((a, b) => (partyGroup(a) === want ? 0 : 1) - (partyGroup(b) === want ? 0 : 1) || a.company.localeCompare(b.company))
       .slice(0, 12);
     ul.innerHTML =
       list
         .map(
           (c, i) =>
-            `<li data-id="${c.id}" class="${i === idx ? 'sel' : ''}"><span>${esc(c.company)}<span class="small muted"> ${esc(c.city || '')}</span></span><span class="num small muted">${inr(custLedger(c.id).bal)}</span></li>`,
+            `<li data-id="${c.id}" class="${i === idx ? 'sel' : ''}"><span>${esc(c.company)}${isCreditor(c) ? ' <span class="chip warn">Supplier</span>' : ''}<span class="small muted"> ${esc(c.city || '')}</span></span><span class="num small muted">${inr(partyLedger(c.id).bal)}</span></li>`,
         )
-        .join('') + (q && !list.length ? `<li data-new="1"><span>+ Add "${esc(inp.value)}" as new customer</span></li>` : '');
+        .join('') +
+      (q && !list.length
+        ? `<li data-new="1"><span>+ Add "${esc(inp.value)}" as new ${want === 'creditor' ? 'supplier' : 'customer'}</span></li>`
+        : '');
     ul.hidden = !ul.children.length;
   };
+  let blurT;
   inp.addEventListener('focus', () => {
+    clearTimeout(blurT); // back in the box before the list closed: keep it open
     idx = -1;
     show();
   });
@@ -283,15 +308,20 @@ function attachPicker(inputId, listId, onPick) {
     if (!li) return;
     e.preventDefault();
     if (li.dataset.new) {
-      openCustomer(null, inp.value, (id) => {
-        inp.value = cname(id);
-        onPick(id);
-      });
+      openCustomer(
+        null,
+        inp.value,
+        (id) => {
+          inp.value = cname(id);
+          onPick(id);
+        },
+        want,
+      );
     } else {
       inp.value = cname(li.dataset.id);
       onPick(li.dataset.id);
     }
     ul.hidden = true;
   });
-  inp.addEventListener('blur', () => setTimeout(() => (ul.hidden = true), 150));
+  inp.addEventListener('blur', () => (blurT = setTimeout(() => (ul.hidden = true), 150)));
 }

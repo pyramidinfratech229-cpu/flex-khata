@@ -46,10 +46,11 @@ function showChBal() {
     (l.status === 'overdue' ? ` · ${l.overBy} days late` : '') +
     (S.customers[chCust].note ? ' · ' + S.customers[chCust].note : '');
 }
-function addLine(item) {
+// one item line, on the challan / invoice screen (default) or on a purchase bill (host = 'pu-lines')
+function addLine(item, host = 'ch-lines', onChange = recalcLines) {
   const d = document.createElement('div');
   d.className = 'line';
-  d.innerHTML = `<div class="pick"><input class="l-name" placeholder="Product / roll…" autocomplete="off" value="${esc(item?.name || '')}"><ul hidden></ul></div><input class="l-hsn hsn" placeholder="HSN" value="${esc(item?.hsn || '')}"><input type="number" class="l-qty" placeholder="rolls" min="0" step="any" value="${item?.qty ?? ''}"><input type="number" class="l-per" placeholder="sq.ft/unit" min="0" step="any" value="${item?.per ?? ''}"><input type="number" class="l-sqft" placeholder="sq.ft" readonly value="${item?.sqft ?? ''}"><input type="number" class="l-rate" placeholder="rate" min="0" step="0.01" value="${item?.rate ?? ''}"><div class="amt">₹0</div><button class="sm danger" title="Remove">×</button><input class="l-desc" placeholder="Description (printed under the item) — size, GSM, quality, job…" value="${esc(item?.desc || '')}" style="grid-column:1/-1;font-size:13px">`;
+  d.innerHTML = `<div class="pick"><input class="l-name" placeholder="Product / roll…" autocomplete="off" value="${esc(item?.name || '')}"><ul hidden></ul></div><input class="l-hsn hsn" placeholder="HSN" value="${esc(item?.hsn || '')}"><input type="number" class="l-qty" placeholder="rolls" min="0" step="any" value="${item?.qty ?? ''}"><input type="number" class="l-per" placeholder="sq.ft (opt.)" title="Sq.ft per unit. Leave blank for a standee, frame or any item priced per piece: amount = qty × rate" min="0" step="any" value="${item?.per ?? ''}"><input type="number" class="l-sqft" placeholder="sq.ft" readonly value="${item?.sqft ?? ''}"><input type="number" class="l-rate" placeholder="rate" min="0" step="0.01" value="${item?.rate ?? ''}"><div class="amt">₹0</div><button class="sm danger" title="Remove">×</button><input class="l-desc" placeholder="Description (printed under the item) — size, GSM, quality, job…" value="${esc(item?.desc || '')}" style="grid-column:1/-1;font-size:13px">`;
   d.dataset.pid = item?.pid || '';
   d.dataset.unit = item?.unit || 'roll';
   const inp = d.querySelector('.l-name'),
@@ -87,7 +88,9 @@ function addLine(item) {
     d.querySelector('.l-per').readOnly = item.unit !== 'roll';
     d.querySelector('.l-qty').placeholder = item.unit === 'roll' ? 'rolls' : item.unit === 'sqft' ? 'sq.ft' : 'pcs';
   }
+  let blurT;
   inp.addEventListener('focus', () => {
+    clearTimeout(blurT);
     idx = -1;
     show();
   });
@@ -118,26 +121,25 @@ function addLine(item) {
       pick(S.products[li.dataset.id]);
     }
   });
-  inp.addEventListener('blur', () => setTimeout(() => (ul.hidden = true), 150));
+  inp.addEventListener('blur', () => (blurT = setTimeout(() => (ul.hidden = true), 150)));
   d.querySelector('button').onclick = () => {
     d.remove();
-    if (!$('ch-lines').children.length) addLine();
-    recalcLines();
+    if (!$(host).children.length) addLine(undefined, host, onChange);
+    onChange();
   };
-  d.querySelectorAll('.l-qty,.l-per,.l-rate').forEach((x) => x.addEventListener('input', recalcLines));
-  $('ch-lines').appendChild(d);
+  d.querySelectorAll('.l-qty,.l-per,.l-rate').forEach((x) => x.addEventListener('input', onChange));
+  $(host).appendChild(d);
   if (!item) inp.focus();
 }
-function readLines() {
-  return [...$('ch-lines').children]
+function readLines(host = 'ch-lines') {
+  return [...$(host).children]
     .map((d) => {
       const unit = d.dataset.unit || 'roll',
         qty = Number(d.querySelector('.l-qty').value || 0),
         per = Number(d.querySelector('.l-per').value || 0),
         rate = Number(d.querySelector('.l-rate').value || 0);
-      const sqft = unit === 'pcs' ? 0 : Math.round(qty * per * 100) / 100;
-      const amount = Math.round((unit === 'pcs' ? qty * rate : sqft * rate) * 100) / 100;
-      d.querySelector('.l-sqft').value = unit === 'pcs' ? '' : sqft;
+      const { sqft, amount } = lineCalc(unit, qty, per, rate); // no sq.ft given → priced per piece
+      d.querySelector('.l-sqft').value = sqft || '';
       d.querySelector('.amt').textContent = inr(amount);
       return {
         pid: d.dataset.pid || '',
@@ -301,7 +303,7 @@ function docText(d) {
     d.items
       .map(
         (i) =>
-          `• ${i.name}${i.desc ? ' - ' + i.desc : ''} (HSN ${i.hsn}) ${fx(i.qty)} ${i.unit === 'roll' ? 'roll' : i.unit}${i.unit === 'roll' ? ' × ' + fx(i.per) + ' = ' + fx(i.sqft) + ' sq.ft' : ''} @ ₹${fx(i.rate)} = ${inr(i.amount)}`,
+          `• ${i.name}${i.desc ? ' - ' + i.desc : ''} (HSN ${i.hsn}) ${fx(i.qty)} ${unitLabel(i)}${unitLabel(i) === 'roll' ? ' × ' + fx(i.per) + ' = ' + fx(i.sqft) + ' sq.ft' : ''} @ ₹${fx(i.rate)} = ${inr(i.amount)}`,
       )
       .join('\n') +
     `\nTotal sq.ft: ${fx(docSqft(d))}\n${d.disc ? 'Discount: ' + inr(d.disc) + '\n' : ''}${d.freight ? 'Freight: ' + inr(d.freight) + '\n' : ''}*Total: ${inr(d.total)}*` +
@@ -318,7 +320,7 @@ function viewDoc(id) {
   const row = L.rows.find((r) => r.type === 'doc' && r.id === id);
   const pays = Object.values(S.payments).filter((p) => (p.against || []).some((a) => a.id === id));
   modal(`<h3>${KIND[d.kind]} ${esc(d.no)} · ${fmtD(d.date)}</h3><div class="row"><b>${esc(cname(d.cust))}</b>${d.by ? '<span class="chip dim">by ' + esc(d.by) + '</span>' : ''}${d.vehicle ? '<span class="muted">· ' + esc(d.vehicle) + '</span>' : ''}${d.fromChallan ? '<span class="chip dim">against ' + esc(agName(d.fromChallan)) + '</span>' : ''}${d.billed ? '<span class="chip dim">billed as ' + esc(agName(d.billed)) + '</span>' : ''}</div>
-  <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Item</th><th>HSN</th><th class="r">Qty</th><th class="r">Sq.ft</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${d.items.map((i) => `<tr><td>${esc(i.name)}${i.desc ? '<div class="small muted">' + esc(i.desc) + '</div>' : ''}</td><td class="num">${esc(i.hsn)}</td><td class="r num">${fx(i.qty)} ${i.unit === 'roll' ? 'roll' : i.unit}</td><td class="r num">${i.unit === 'pcs' ? '' : fx(i.sqft)}</td><td class="r num">${fx(i.rate)}</td><td class="r num">${inr(i.amount)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Item</th><th>HSN</th><th class="r">Qty</th><th class="r">Sq.ft</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${d.items.map((i) => `<tr><td>${esc(i.name)}${i.desc ? '<div class="small muted">' + esc(i.desc) + '</div>' : ''}</td><td class="num">${esc(i.hsn)}</td><td class="r num">${fx(i.qty)} ${unitLabel(i)}</td><td class="r num">${i.sqft ? fx(i.sqft) : ''}</td><td class="r num">${fx(i.rate)}</td><td class="r num">${inr(i.amount)}</td></tr>`).join('')}</tbody></table></div>
   <div class="totals"><table><tr><td class="muted">Total sq.ft</td><td class="r num">${fx(docSqft(d))}</td></tr><tr><td class="muted">Sub-total</td><td class="r num">${inr(d.sub)}</td></tr>${d.disc ? `<tr><td class="muted">Discount</td><td class="r num">-${inr(d.disc)}</td></tr>` : ''}${d.freight ? `<tr><td class="muted">Freight</td><td class="r num">${inr(d.freight)}</td></tr>` : ''}<tr><td><b>Total</b></td><td class="r num"><b>${inr(d.total)}</b></td></tr>${row ? `<tr><td class="muted">Received against this bill</td><td class="r num">${inr(d.total - row.left)}</td></tr><tr><td><b>Pending</b></td><td class="r num"><b style="color:${row.left > 0.5 ? 'var(--bad)' : 'var(--good)'}">${inr(row.left)}</b></td></tr>` : '<tr><td colspan="2" class="muted small">Challan already invoiced — see the invoice for balance.</td></tr>'}</table></div>
   ${pays.length ? '<div><div class="eyebrow">Payments linked</div>' + pays.map((p) => `<div class="small">${fmtD(p.date)} · ${esc(p.mode)} · <b class="num">${inr(p.against.find((a) => a.id === id).amount)}</b>${p.note ? ' · ' + esc(p.note) : ''}</div>`).join('') + '</div>' : ''}
   ${d.note ? '<p class="help">' + esc(d.note) + '</p>' : ''}

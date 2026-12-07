@@ -819,6 +819,9 @@ label > span.req::after {
   top: 2px;
   right: calc(50% - 30px);
 }
+#rp-table td:first-child {
+  white-space: nowrap;
+}
 
 </style>
 </head>
@@ -839,6 +842,7 @@ label > span.req::after {
       <div class="tiles">
         <div class="tile bad"><div class="eyebrow">Total Outstanding</div><div class="v num" id="t-out">₹0</div></div>
         <div class="tile warn"><div class="eyebrow">Overdue Parties</div><div class="v num" id="t-overdue">0</div></div>
+        <div class="tile"><div class="eyebrow">Payable to suppliers</div><div class="v num" id="t-pay">₹0</div><div class="small muted" id="t-pay-sub"></div></div>
         <div class="tile"><div class="eyebrow">Today's Bills</div><div class="v num" id="t-chal">0</div><div class="small muted num" id="t-chal-amt"></div></div>
         <div class="tile"><div class="eyebrow">Sq.ft sold today</div><div class="v num" id="t-sqft">0</div><div class="small muted num" id="t-sqft-m"></div></div>
         <div class="tile good"><div class="eyebrow">Collected Today</div><div class="v num" id="t-coll">₹0</div></div>
@@ -857,12 +861,13 @@ label > span.req::after {
 
     <!-- CUSTOMERS -->
     <section id="v-customers">
-      <div class="head"><div><div class="eyebrow">Parties</div><h2>Customers</h2></div>
-        <div class="actions"><button onclick="exportCustomers()">Excel</button><button class="pri" onclick="openCustomer()">+ New Customer</button></div></div>
+      <div class="head"><div><div class="eyebrow">Sundry Debtors · Sundry Creditors</div><h2>Parties</h2></div>
+        <div class="actions"><button onclick="exportCustomers()">Excel</button><button onclick="openCustomer(null,'',null,'creditor')">+ New Supplier</button><button class="pri" onclick="openCustomer()">+ New Customer</button></div></div>
       <div class="card flush">
-        <div class="toolbar"><input type="search" id="custSearch" placeholder="Search by name, company, phone, GSTIN…" oninput="renderCustomers()"><select id="custFilter" onchange="renderCustomers()"><option value="all">All</option><option value="due">With balance</option><option value="overdue">Overdue only</option></select></div>
-        <div class="tablewrap"><table id="custTable"><thead><tr><th>Company / Party</th><th>Contact</th><th class="r">Credit days</th><th class="r">Sq.ft bought</th><th class="r">Balance</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
-        <div class="empty" id="custEmpty" hidden><b>No customers yet</b><span>Click "+ New Customer" above. Enter the company name, phone, GSTIN, address and credit days.</span></div>
+        <div class="toolbar"><input type="search" id="custSearch" placeholder="Search by name, company, phone, GSTIN…" oninput="renderCustomers()"><select id="custFilter" onchange="renderCustomers()"><option value="all">All parties</option><option value="debtor">Sundry Debtors (customers)</option><option value="creditor">Sundry Creditors (suppliers)</option><option value="due">With balance</option><option value="overdue">Overdue only</option></select></div>
+        <div class="small" id="custSummary" style="padding:0 16px 10px"></div>
+        <div class="tablewrap"><table id="custTable"><thead><tr><th>Company / Party</th><th>Contact</th><th class="r">Credit days</th><th class="r">Sq.ft</th><th class="r">Balance</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="empty" id="custEmpty" hidden><b>No parties yet</b><span>Customers who take goods on credit are Sundry Debtors; suppliers you buy from on credit are Sundry Creditors. Click "+ New Customer" or "+ New Supplier" above.</span></div>
       </div>
     </section>
 
@@ -895,7 +900,7 @@ label > span.req::after {
           <div class="eyebrow" style="margin-bottom:6px">Items — enter rolls; sq.ft and amount multiply automatically</div>
           <div class="line-head"><span>Product</span><span>HSN</span><span>Qty</span><span>Sq.ft/unit</span><span>Total sq.ft</span><span>Rate</span><span style="text-align:right">Amount</span><span></span></div>
           <div class="lines" id="ch-lines"></div>
-          <div class="row" style="margin-top:8px"><button class="sm" onclick="addLine()">+ Add item</button><span class="help">Qty = rolls (or pcs). Sq.ft/unit comes from the product and can be changed for a short roll. For cut pieces pick a "per sq.ft" product and type the sq.ft as qty.</span></div>
+          <div class="row" style="margin-top:8px"><button class="sm" onclick="addLine()">+ Add item</button><span class="help">Qty = rolls (or pcs). Sq.ft/unit comes from the product and can be changed for a short roll. For cut pieces pick a "per sq.ft" product and type the sq.ft as qty. Sq.ft is not compulsory: for a standee, frame or any item priced per piece leave it blank — amount = qty × rate.</span></div>
         </div>
         <div class="grid">
           <label class="wide"><span>Note (printed on the document)</span><textarea id="ch-note"></textarea></label>
@@ -954,40 +959,48 @@ label > span.req::after {
       <div class="head"><div><div class="eyebrow">Account</div><h2>Ledger</h2></div>
         <div class="actions"><button onclick="ledgerPDF()" id="lg-export">PDF</button><button onclick="ledgerXLSX()" id="lg-xlsx">Excel</button><button onclick="copyLedgerText()" id="lg-copy">Copy as text</button></div></div>
       <div class="card">
-        <label><span>Select customer</span><div class="pick"><input id="lg-cust" placeholder="Party name…" autocomplete="off"><ul id="lg-cust-list" hidden></ul></div></label>
+        <label><span>Select party (customer or supplier)</span><div class="pick"><input id="lg-cust" placeholder="Party name…" autocomplete="off"><ul id="lg-cust-list" hidden></ul></div></label>
         <div id="lg-summary" hidden>
           <div class="tiles">
-            <div class="tile"><div class="eyebrow">Total Billed (Debit)</div><div class="v num" id="lg-debit">₹0</div></div>
-            <div class="tile good"><div class="eyebrow">Total Received (Credit)</div><div class="v num" id="lg-credit">₹0</div></div>
-            <div class="tile bad"><div class="eyebrow">Balance</div><div class="v num" id="lg-bal">₹0</div></div>
+            <div class="tile"><div class="eyebrow" id="lg-debit-l">Total Billed (Debit)</div><div class="v num" id="lg-debit">₹0</div></div>
+            <div class="tile good"><div class="eyebrow" id="lg-credit-l">Total Received (Credit)</div><div class="v num" id="lg-credit">₹0</div></div>
+            <div class="tile bad"><div class="eyebrow" id="lg-bal-l">Balance</div><div class="v num" id="lg-bal">₹0</div></div>
             <div class="tile warn"><div class="eyebrow">Oldest due</div><div class="v num" id="lg-days">—</div></div>
-            <div class="tile"><div class="eyebrow">Sq.ft bought</div><div class="v num" id="lg-sqft">0</div></div>
+            <div class="tile"><div class="eyebrow" id="lg-sqft-l">Sq.ft bought</div><div class="v num" id="lg-sqft">0</div></div>
           </div>
-          <div class="row" style="margin-top:10px"><span id="lg-info" class="small muted"></span><span style="flex:1"></span><button class="sm" onclick="editCustomerFromLedger()">Edit customer</button><button class="sm" onclick="go('payment',lgCust)">+ Payment</button><button class="sm" onclick="newDoc('DC',lgCust)">+ Challan</button><button class="sm" onclick="newDoc('INV',lgCust)">+ Invoice</button></div>
+          <div class="row" style="margin-top:10px"><span id="lg-info" class="small muted"></span><span style="flex:1"></span><span class="row" id="lg-actions"></span></div>
         </div>
       </div>
       <div class="card flush" id="lg-card" hidden>
-        <div class="tablewrap"><table id="lg-table"><thead><tr><th>Date</th><th>Particulars</th><th class="r">Debit (goods)</th><th class="r">Credit (payment)</th><th class="r">Balance</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="tablewrap"><table id="lg-table"><thead id="lg-head"><tr><th>Date</th><th>Particulars</th><th class="r">Debit (goods)</th><th class="r">Credit (payment)</th><th class="r">Balance</th><th></th></tr></thead><tbody></tbody></table></div>
       </div>
       <div class="card flush" id="lg-pending" hidden>
-        <h3>Unpaid bills (oldest paid first)</h3>
-        <div class="tablewrap"><table id="lg-pend-table"><thead><tr><th>Bill</th><th>Date</th><th class="r">Total</th><th class="r">Received</th><th class="r">Pending</th><th class="r">Days</th></tr></thead><tbody></tbody></table></div>
+        <h3 id="lg-pend-title">Unpaid bills (oldest paid first)</h3>
+        <div class="tablewrap"><table id="lg-pend-table"><thead id="lg-pend-head"><tr><th>Bill</th><th>Date</th><th class="r">Total</th><th class="r">Received</th><th class="r">Pending</th><th class="r">Days</th></tr></thead><tbody></tbody></table></div>
       </div>
     </section>
 
     <!-- PURCHASES -->
     <section id="v-purchases">
-      <div class="head"><div><div class="eyebrow">Suppliers · Bills Payable</div><h2 id="puTitle">Purchase Bills</h2></div></div>
+      <div class="head"><div><div class="eyebrow">Sundry Creditors · Bills Payable</div><h2 id="puTitle">Purchase Bills</h2></div></div>
       <div class="card">
         <div class="grid">
-          <label class="wide"><span class="req">Supplier</span><input id="pu-sup" list="supList" placeholder="PV Media Vision Pvt. Ltd."><datalist id="supList"></datalist></label>
-          <label><span>Supplier's bill no. (optional)</span><input id="pu-ref" placeholder="LP/26-27/01234"></label>
+          <label class="wide"><span class="req">Supplier (Sundry Creditor)</span><div class="pick"><input id="pu-sup" placeholder="Supplier name — pick from the list or type a new one" autocomplete="off"><ul id="pu-sup-list" hidden></ul></div><span class="small muted" id="pu-bal"></span></label>
+          <label><span>Supplier's bill no.</span><input id="pu-ref" placeholder="LP/26-27/01234"></label>
           <label><span>Our entry no.</span><input id="pu-no" class="num" readonly></label>
           <label><span class="req">Bill date</span><input type="date" id="pu-date"></label>
           <label><span>Due date</span><input type="date" id="pu-due"></label>
-          <label><span class="req">Bill amount (₹)</span><input type="number" id="pu-amt" min="0" step="0.01"></label>
+        </div>
+        <div style="margin-top:12px">
+          <div class="eyebrow" style="margin-bottom:6px">Items bought — they give the amount and go into stock</div>
+          <div class="line-head"><span>Product</span><span>HSN</span><span>Qty</span><span>Sq.ft/unit</span><span>Total sq.ft</span><span>Rate</span><span style="text-align:right">Amount</span><span></span></div>
+          <div class="lines" id="pu-lines"></div>
+          <div class="row" style="margin-top:8px"><button class="sm" onclick="addLine(undefined,'pu-lines',recalcPuLines)">+ Add item</button><span class="help">Pick the product so the rolls are added to stock. Leave the items empty for a bill entered by amount only (an old bill, a service). Total sq.ft: <b class="num" id="pu-sqft">0</b></span></div>
+        </div>
+        <div class="grid" style="margin-top:12px">
+          <label><span class="req">Bill amount (₹)</span><input type="number" id="pu-amt" min="0" step="0.01"><span class="small muted" id="pu-amt-hint"></span></label>
           <label><span>Paid so far (₹)</span><input type="number" id="pu-paid" min="0" step="0.01" value="0"></label>
-          <label class="wide"><span>Note (material, rolls, sq.ft…)</span><input id="pu-note"></label>
+          <label class="wide"><span>Note</span><input id="pu-note"></label>
         </div>
         <div class="form-foot"><span class="status" id="pu-status"></span><div class="row end"><button id="pu-cancel" onclick="resetPurchase()" hidden>Cancel edit</button><button class="pri" id="pu-save" onclick="savePurchase()">Save Bill</button></div></div>
       </div>
@@ -995,7 +1008,7 @@ label > span.req::after {
         <h3>Purchase bills</h3>
         <div class="toolbar"><input type="search" id="puSearch" placeholder="Supplier or ref…" oninput="renderPurchases()"><select id="puFilter" onchange="renderPurchases()"><option value="pending">Pending only</option><option value="all">All</option></select><button class="sm" onclick="purchasesPDF()">PDF</button><button class="sm" onclick="purchasesXLSX()">Excel</button></div>
         <div class="tablewrap"><table id="puTable"><thead><tr><th>Date</th><th>Ref No.</th><th>Supplier</th><th class="r">Amount</th><th class="r">Paid</th><th class="r">Pending</th><th>Due on</th><th class="r">Overdue</th><th></th></tr></thead><tbody></tbody></table></div>
-        <div class="empty" id="puEmpty" hidden><b>No purchase bills yet</b><span>Enter supplier bills here; "Bills Payable" report and Purchase Register come from this.</span></div>
+        <div class="empty" id="puEmpty" hidden><b>No purchase bills yet</b><span>Enter every supplier bill here with the items bought. The supplier goes under Sundry Creditors; the "Bills Payable" report, the Purchase Register and the stock register come from this.</span></div>
       </div>
     </section>
 
@@ -1060,6 +1073,7 @@ label > span.req::after {
           <label><span>To</span><input type="date" id="rp-to" onchange="renderReport()"></label>
           <label id="rp-party-wrap" hidden><span>Party</span><div class="pick"><input id="rp-cust" placeholder="Party name…" autocomplete="off"><ul id="rp-cust-list" hidden></ul></div></label>
           <label id="rp-sort-wrap"><span>Sort</span><select id="rp-sort" onchange="renderReport()"><option value="date">Date</option><option value="party">Party</option><option value="overdue">Most overdue</option><option value="amount">Amount</option></select></label>
+          <label id="rp-view-wrap" hidden><span>Show</span><select id="rp-view" onchange="renderReport()"><option value="all">All entries (bill-wise)</option><option value="month">Monthly summary</option></select></label>
         </div>
       </div>
       <div class="card flush">
@@ -1922,7 +1936,7 @@ const S = {
 };
 const VIEWS = [
   ['dashboard', 'Dashboard'],
-  ['customers', 'Customers'],
+  ['customers', 'Parties'],
   ['products', 'Products'],
   ['challan', 'Challan / Invoice'],
   ['payment', 'Payment'],
@@ -1967,7 +1981,17 @@ const DEF_SETTINGS = {
 const settings = () => Object.assign({}, DEF_SETTINGS, S.settings || {});
 const KIND = { DC: 'Delivery Challan', INV: 'Cash Invoice' };
 const UNITS = { roll: 'per roll', sqft: 'per sq.ft', pcs: 'per piece' };
-const docSqft = (d) => d.items.reduce((a, i) => a + Number(i.sqft || 0), 0);
+// Tally groups: a party who takes goods on credit is a Sundry Debtor (customer); one we buy from on credit is a
+// Sundry Creditor (supplier). Older records have no group and are debtors.
+const GROUPS = { debtor: 'Sundry Debtors', creditor: 'Sundry Creditors' };
+const isCreditor = (c) => !!c && c.group === 'creditor';
+const partyGroup = (c) => (isCreditor(c) ? 'creditor' : 'debtor');
+const docSqft = (d) => (d.items || []).reduce((a, i) => a + Number(i.sqft || 0), 0);
+// the unit word printed on a line: "roll" only when the sq.ft is known; a standee, frame or any item typed
+// without sq.ft is counted in pieces
+function unitLabel(i) {
+  return i.unit === 'sqft' ? 'sq.ft' : i.unit === 'roll' && Number(i.sqft) > 0 ? 'roll' : 'pcs';
+}
 const isDebit = (d) => d.kind === 'INV' || !d.billed; // an unbilled challan counts; once invoiced, the invoice counts
 // goods leave the godown once: on the challan. An invoice made from a challan moves nothing more, so sq.ft and
 // quantity totals skip it (otherwise every challan that is later invoiced would be counted twice).
@@ -2067,6 +2091,19 @@ document.addEventListener('keydown', (e) => {
 </script>
 <script>
 /* Flex Khata — ledger calculations (debit / credit / bill-wise pending / overdue) */
+
+/* ---------- one bill line ---------- */
+// Rolls: qty × sq.ft per roll × rate per sq.ft. Cut pieces: sq.ft × rate. Pieces (standee, frame, accessory) or any
+// line where no sq.ft is given: qty × rate. Sq.ft is never compulsory.
+function lineCalc(unit, qty, per, rate) {
+  qty = Number(qty || 0);
+  per = Number(per || 0);
+  rate = Number(rate || 0);
+  const perPiece = unit === 'pcs' || per <= 0;
+  const sqft = perPiece ? 0 : Math.round(qty * per * 100) / 100;
+  const amount = Math.round((perPiece ? qty * rate : sqft * rate) * 100) / 100;
+  return { sqft, amount };
+}
 
 /* ---------- derived ---------- */
 const cname = (id) => S.customers[id]?.company || '—';
@@ -2169,7 +2206,106 @@ function custLedger(cid, excludePay) {
   const days = oldest ? daysBetween(oldest.date, today()) : 0;
   const creditDays = c.credit ?? settings().credit;
   const status = bal <= 0.5 ? 'clear' : days > creditDays ? 'overdue' : 'due';
-  return { rows, debit, credit, bal, pending, days, creditDays, status, overBy: days - creditDays, sqft };
+  return { group: 'debtor', rows, debit, credit, bal, pending, days, creditDays, status, overBy: days - creditDays, sqft };
+}
+
+/* ---------- supplier (Sundry Creditor) ---------- */
+const puPending = (p) => Math.max(0, Number(p.amount || 0) - Number(p.paid || 0));
+const purSqft = (p) => (p.items || []).reduce((a, i) => a + Number(i.sqft || 0), 0);
+// purchase bills of one party: linked by id, or (older entries) by the supplier name typed on the bill
+const purchasesOf = (cid) => {
+  const c = S.customers[cid];
+  if (!c) return [];
+  const nm = c.company.trim().toLowerCase();
+  return Object.values(S.purchases).filter((p) =>
+    p.cust
+      ? p.cust === cid
+      : String(p.supplier || '')
+          .trim()
+          .toLowerCase() === nm,
+  );
+};
+// Credit = bills we received from the supplier, debit = what we have paid on them. bal = what we still owe (payable).
+// A positive opening balance is money owed to the supplier from before the app.
+function supplierLedger(cid) {
+  const c = S.customers[cid];
+  if (!c) return null;
+  const rows = [];
+  let sqft = 0;
+  if (c.opening)
+    rows.push({
+      date: c.openingDate || c.created || '2000-01-01',
+      type: 'opening',
+      no: 'Opening',
+      label: 'Opening balance',
+      debit: c.opening < 0 ? -c.opening : 0,
+      credit: c.opening > 0 ? c.opening : 0,
+      sort: 0,
+    });
+  const pending = [];
+  for (const p of purchasesOf(cid)) {
+    sqft += purSqft(p);
+    const ref = p.ref || p.no || 'Bill';
+    rows.push({
+      date: p.date,
+      type: 'purchase',
+      id: p.id,
+      no: ref,
+      label:
+        ref +
+        ' (Purchase bill)' +
+        ((p.items || []).length ? ' · ' + p.items.map((i) => i.name + ' ×' + i.qty).join(', ') : p.note ? ' · ' + p.note : ''),
+      debit: 0,
+      credit: Number(p.amount || 0),
+      sort: 1,
+      created: p.created || '',
+    });
+    if (Number(p.paid || 0) > 0)
+      rows.push({
+        date: p.date,
+        type: 'paid',
+        id: p.id,
+        no: 'Paid',
+        label: 'Paid against ' + ref,
+        debit: Number(p.paid || 0),
+        credit: 0,
+        sort: 2,
+        created: p.created || '',
+      });
+    const left = puPending(p);
+    if (left > 0.5) pending.push({ id: p.id, no: ref, date: p.date, due: p.due || p.date, amount: Number(p.amount || 0), left });
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.sort - b.sort || String(a.created || '').localeCompare(String(b.created || '')));
+  let bal = 0;
+  for (const r of rows) {
+    bal += r.credit - r.debit;
+    r.bal = bal;
+  }
+  const debit = rows.reduce((a, r) => a + r.debit, 0),
+    credit = rows.reduce((a, r) => a + r.credit, 0);
+  pending.sort((a, b) => a.date.localeCompare(b.date));
+  const T = today();
+  const days = pending.length ? daysBetween(pending[0].date, T) : 0;
+  const overBy = pending.reduce((a, p) => Math.max(a, daysBetween(p.due, T)), -Infinity);
+  const creditDays = c.credit ?? settings().credit;
+  const status = bal <= 0.5 ? 'clear' : overBy > 0 ? 'overdue' : 'due';
+  return {
+    group: 'creditor',
+    rows,
+    debit,
+    credit,
+    bal,
+    pending,
+    days,
+    creditDays,
+    status,
+    overBy: status === 'overdue' ? overBy : 0,
+    sqft,
+  };
+}
+// ledger of any party, in its own group's sense: a debtor's balance is receivable, a creditor's is payable
+function partyLedger(cid, excludePay) {
+  return isCreditor(S.customers[cid]) ? supplierLedger(cid) : custLedger(cid, excludePay);
 }
 const agName = (id) => (id === 'opening' ? 'Opening' : S.docs[id]?.no || '?');
 // Which ledger row does a bill-wise allocation point at? A payment made against a challan follows that challan
@@ -2182,8 +2318,11 @@ function allocKey(cid, id) {
 }
 function allLedgers() {
   const o = {};
-  for (const id in S.customers) o[id] = custLedger(id);
+  for (const id in S.customers) o[id] = partyLedger(id);
   return o;
+}
+function isDebtorLedger(l) {
+  return l.group !== 'creditor';
 }
 const chip = (l) =>
   l.status === 'overdue'
@@ -2280,7 +2419,7 @@ async function writeMany(list, statusId) {
 
 /* ---------- activity log ---------- */
 const LOG_NAMES = {
-  customers: 'Customer',
+  customers: 'Party',
   products: 'Product',
   docs: 'Bill',
   payments: 'Payment',
@@ -2384,7 +2523,7 @@ function askDelete(kind, id) {
     return;
   }
   const names = {
-    customer: 'customer (with all its bills and payments)',
+    customer: 'party (with all its bills, payments and purchase bills)',
     product: 'product',
     doc: 'bill',
     payment: 'payment',
@@ -2414,8 +2553,22 @@ function askDelete(kind, id) {
             list.push({ col: 'payments', id: p.id, doc: undefined });
             np++;
           }
+        let npu = 0;
+        for (const p of Object.values(S.purchases))
+          if (p.cust === id) {
+            list.push({ col: 'purchases', id: p.id, doc: undefined });
+            npu++;
+          }
         list.push({ col: 'customers', id, doc: undefined });
-        text = 'Customer: ' + (c ? c.company : id) + ' — deleted together with ' + nb + ' bills and ' + np + ' payments';
+        text =
+          'Party: ' +
+          (c ? c.company : id) +
+          ' — deleted together with ' +
+          nb +
+          ' bills and ' +
+          np +
+          ' payments' +
+          (npu ? ' and ' + npu + ' purchase bills' : '');
       } else {
         const col = { product: 'products', doc: 'docs', payment: 'payments', purchase: 'purchases', stock: 'stock', cash: 'cash' }[kind];
         const d = S[col][id];
@@ -2506,7 +2659,7 @@ function sheetName(wb, n) {
 /* ---------- render ---------- */
 function renderAll() {
   const L = allLedgers();
-  const over = Object.values(L).filter((l) => l.status === 'overdue').length;
+  const over = Object.values(L).filter((l) => isDebtorLedger(l) && l.status === 'overdue').length;
   document.querySelectorAll('[data-pill="dashboard"]').forEach((p) => {
     p.textContent = over;
     p.hidden = !over;
@@ -2545,8 +2698,17 @@ function renderDashboard(L) {
   const t = today(),
     month = t.slice(0, 7);
   $('todayLabel').textContent = 'Today · ' + fmtD(t);
-  $('t-out').textContent = inr(Object.values(L).reduce((a, l) => a + Math.max(l.bal, 0), 0));
-  $('t-overdue').textContent = Object.values(L).filter((l) => l.status === 'overdue').length;
+  const debtors = Object.values(L).filter(isDebtorLedger),
+    creditors = Object.values(L).filter((l) => !isDebtorLedger(l));
+  $('t-out').textContent = inr(debtors.reduce((a, l) => a + Math.max(l.bal, 0), 0));
+  $('t-overdue').textContent = debtors.filter((l) => l.status === 'overdue').length;
+  $('t-pay').textContent = inr(creditors.reduce((a, l) => a + Math.max(l.bal, 0), 0));
+  const payOver = creditors.filter((l) => l.status === 'overdue').length;
+  $('t-pay-sub').textContent = payOver
+    ? payOver + ' supplier' + (payOver > 1 ? 's' : '') + ' overdue'
+    : creditors.length
+      ? creditors.length + ' suppliers'
+      : '';
   const td = Object.values(S.docs).filter((d) => d.date === t);
   $('t-chal').textContent = td.length;
   $('t-chal-amt').textContent = td.length ? inr(td.filter(isDebit).reduce((a, d) => a + d.total, 0)) : '';
@@ -2574,7 +2736,7 @@ function renderDashboard(L) {
     .join(' · ');
   renderAlerts();
   const due = Object.entries(L)
-    .filter(([id, l]) => l.bal > 0.5)
+    .filter(([id, l]) => isDebtorLedger(l) && l.bal > 0.5)
     .sort((a, b) => b[1].overBy - a[1].overBy || b[1].bal - a[1].bal)
     .slice(0, 15);
   $('dueList').innerHTML = due.length
@@ -2621,16 +2783,25 @@ function renderCustomers(L) {
   const list = Object.values(S.customers)
     .filter((c) => {
       const l = L[c.id];
+      if (f === 'debtor' && !isDebtorLedger(l)) return false;
+      if (f === 'creditor' && isDebtorLedger(l)) return false;
       if (f === 'due' && l.bal <= 0.5) return false;
       if (f === 'overdue' && l.status !== 'overdue') return false;
       return !q || [c.company, c.name, c.phone, c.gst, c.city].join(' ').toLowerCase().includes(q);
     })
     .sort((a, b) => L[b.id].overBy - L[a.id].overBy || L[b.id].bal - L[a.id].bal);
   $('custEmpty').hidden = !S.ready || Object.keys(S.customers).length > 0;
+  const all = Object.values(L),
+    recv = all.filter(isDebtorLedger),
+    pay = all.filter((l) => !isDebtorLedger(l));
+  $('custSummary').innerHTML = all.length
+    ? `<span class="chip dim">Sundry Debtors</span> ${recv.length} ${recv.length === 1 ? 'party' : 'parties'} · receivable <b class="num">${inr(recv.reduce((a, l) => a + Math.max(l.bal, 0), 0))}</b> &nbsp; <span class="chip warn">Sundry Creditors</span> ${pay.length} ${pay.length === 1 ? 'supplier' : 'suppliers'} · payable <b class="num">${inr(pay.reduce((a, l) => a + Math.max(l.bal, 0), 0))}</b>`
+    : '';
   $('custTable').querySelector('tbody').innerHTML = list
     .map((c) => {
-      const l = L[c.id];
-      return `<tr class="clickable" onclick="go('ledger','${c.id}')"><td><b>${esc(c.company)}</b>${c.name ? '<div class="small muted">' + esc(c.name) + '</div>' : ''}${c.gst ? '<div class="small muted num">' + esc(c.gst) + '</div>' : ''}</td><td>${esc(c.phone || '')}<div class="small muted">${esc(c.city || '')}</div></td><td class="r num">${c.credit ?? settings().credit}</td><td class="r num">${fx(l.sqft)}</td><td class="r num"><b>${inr(l.bal)}</b></td><td>${chip(l)}</td><td><button class="sm" onclick="event.stopPropagation();openCustomer('${c.id}')">Edit</button></td></tr>`;
+      const l = L[c.id],
+        cr = !isDebtorLedger(l);
+      return `<tr class="clickable" onclick="go('ledger','${c.id}')"><td><b>${esc(c.company)}</b> <span class="chip ${cr ? 'warn' : 'dim'}">${cr ? 'Creditor' : 'Debtor'}</span>${c.name ? '<div class="small muted">' + esc(c.name) + '</div>' : ''}${c.gst ? '<div class="small muted num">' + esc(c.gst) + '</div>' : ''}</td><td>${esc(c.phone || '')}<div class="small muted">${esc(c.city || '')}</div></td><td class="r num">${c.credit ?? settings().credit}</td><td class="r num">${fx(l.sqft)}</td><td class="r num"><b>${inr(l.bal)}</b><div class="small muted">${cr ? 'you owe' : 'owes you'}</div></td><td>${chip(l)}</td><td><button class="sm" onclick="event.stopPropagation();openCustomer('${c.id}')">Edit</button></td></tr>`;
     })
     .join('');
 }
@@ -2735,27 +2906,34 @@ function renderSettings() {
   }
 }
 
-/* ---------- customer picker ---------- */
-function attachPicker(inputId, listId, onPick) {
+/* ---------- party picker ---------- */
+// opts.group = 'creditor' on the purchase screen: suppliers are listed first and a new name is filed as a supplier
+function attachPicker(inputId, listId, onPick, opts = {}) {
   const inp = $(inputId),
     ul = $(listId);
+  const want = opts.group || 'debtor';
   let idx = -1;
   const show = () => {
     const q = inp.value.toLowerCase().trim();
     const list = Object.values(S.customers)
       .filter((c) => !q || (c.company + ' ' + (c.name || '') + ' ' + (c.phone || '')).toLowerCase().includes(q))
-      .sort((a, b) => a.company.localeCompare(b.company))
+      .sort((a, b) => (partyGroup(a) === want ? 0 : 1) - (partyGroup(b) === want ? 0 : 1) || a.company.localeCompare(b.company))
       .slice(0, 12);
     ul.innerHTML =
       list
         .map(
           (c, i) =>
-            `<li data-id="${c.id}" class="${i === idx ? 'sel' : ''}"><span>${esc(c.company)}<span class="small muted"> ${esc(c.city || '')}</span></span><span class="num small muted">${inr(custLedger(c.id).bal)}</span></li>`,
+            `<li data-id="${c.id}" class="${i === idx ? 'sel' : ''}"><span>${esc(c.company)}${isCreditor(c) ? ' <span class="chip warn">Supplier</span>' : ''}<span class="small muted"> ${esc(c.city || '')}</span></span><span class="num small muted">${inr(partyLedger(c.id).bal)}</span></li>`,
         )
-        .join('') + (q && !list.length ? `<li data-new="1"><span>+ Add "${esc(inp.value)}" as new customer</span></li>` : '');
+        .join('') +
+      (q && !list.length
+        ? `<li data-new="1"><span>+ Add "${esc(inp.value)}" as new ${want === 'creditor' ? 'supplier' : 'customer'}</span></li>`
+        : '');
     ul.hidden = !ul.children.length;
   };
+  let blurT;
   inp.addEventListener('focus', () => {
+    clearTimeout(blurT); // back in the box before the list closed: keep it open
     idx = -1;
     show();
   });
@@ -2786,29 +2964,37 @@ function attachPicker(inputId, listId, onPick) {
     if (!li) return;
     e.preventDefault();
     if (li.dataset.new) {
-      openCustomer(null, inp.value, (id) => {
-        inp.value = cname(id);
-        onPick(id);
-      });
+      openCustomer(
+        null,
+        inp.value,
+        (id) => {
+          inp.value = cname(id);
+          onPick(id);
+        },
+        want,
+      );
     } else {
       inp.value = cname(li.dataset.id);
       onPick(li.dataset.id);
     }
     ul.hidden = true;
   });
-  inp.addEventListener('blur', () => setTimeout(() => (ul.hidden = true), 150));
+  inp.addEventListener('blur', () => (blurT = setTimeout(() => (ul.hidden = true), 150)));
 }
 
 </script>
 <script>
-/* Flex Khata — customers (parties) */
+/* Flex Khata — parties: customers (Sundry Debtors) and suppliers (Sundry Creditors) */
 
-/* ---------- customers ---------- */
-function openCustomer(id, prefill, after) {
-  const c = id ? S.customers[id] : { company: prefill || '', credit: settings().credit };
-  modal(`<h3>${id ? 'Edit Customer' : 'New Customer'}</h3>
+/* ---------- parties ---------- */
+// group: 'debtor' for a party who takes goods from us on credit, 'creditor' for one we buy from on credit
+function openCustomer(id, prefill, after, group) {
+  const c = id ? S.customers[id] : { company: prefill || '', credit: settings().credit, group: group || 'debtor' };
+  const g = partyGroup(c);
+  modal(`<h3>${id ? 'Edit Party' : g === 'creditor' ? 'New Supplier' : 'New Customer'}</h3>
     <div class="grid">
       <label class="wide"><span class="req">Company / Party name</span><input id="f-company" value="${esc(c.company)}"></label>
+      <label class="wide"><span>Group</span><select id="f-group"><option value="debtor" ${g === 'debtor' ? 'selected' : ''}>Sundry Debtors — customer, takes goods on credit (owes you)</option><option value="creditor" ${g === 'creditor' ? 'selected' : ''}>Sundry Creditors — supplier, you buy on credit (you owe)</option></select></label>
       <label><span>Contact person</span><input id="f-name" value="${esc(c.name || '')}"></label>
       <label><span>Phone</span><input id="f-phone" value="${esc(c.phone || '')}"></label>
       <label><span>GSTIN</span><input id="f-gst" value="${esc(c.gst || '')}"></label>
@@ -2817,6 +3003,7 @@ function openCustomer(id, prefill, after) {
       <label><span>Credit days</span><input type="number" id="f-credit" value="${c.credit ?? ''}" min="0"></label>
       <label><span>Opening balance (₹)</span><input type="number" id="f-opening" value="${c.opening || 0}"></label>
       <label><span>Opening date</span><input type="date" id="f-opdate" value="${c.openingDate || today()}"></label>
+      <p class="help wide">Opening balance: for a customer, what they owed you before the app; for a supplier, what you owed them. A minus figure is an advance.</p>
       <label class="wide"><span>Note (special rate, terms…)</span><input id="f-note" value="${esc(c.note || '')}"></label>
     </div>
     <div class="form-foot"><span class="status" id="f-status"></span><div class="row end">${id ? `<button class="danger" onclick="askDelete('customer','${id}')">Delete</button>` : ''}<button onclick="closeModal()">Cancel</button><button class="pri" id="f-save">Save</button></div></div>`);
@@ -2831,6 +3018,7 @@ function openCustomer(id, prefill, after) {
     const doc = {
       id: cid,
       company,
+      group: $('f-group').value === 'creditor' ? 'creditor' : 'debtor',
       name: $('f-name').value.trim(),
       phone: $('f-phone').value.trim(),
       gst: $('f-gst').value.trim().toUpperCase(),
@@ -2845,7 +3033,7 @@ function openCustomer(id, prefill, after) {
     if (await write('customers', cid, doc, 'f-status')) {
       S.customers[cid] = doc;
       closeModal();
-      toast('Customer saved');
+      toast('Party saved');
       renderAll();
       after && after(cid);
     }
@@ -2873,7 +3061,7 @@ function openProduct(id) {
       <label><span>Product type</span><input id="f-ptype" list="typeList" value="${esc(p.type || '')}" placeholder="Flex / Star Flex / Backlit / Vinyl…"><datalist id="typeList">${types.map((t) => `<option value="${esc(t)}">`).join('')}</datalist></label>
       <label><span class="req">HSN code</span><input id="f-hsn" class="num" value="${esc(p.hsn || '')}" placeholder="e.g. 3921"></label>
       <label class="wide"><span>Description (printed under the item on challan / invoice)</span><textarea id="f-desc" placeholder="e.g. 3.20 m x 70 m, 280 GSM, matte finish, 1021 quality">${esc(p.desc || '')}</textarea></label>
-      <label><span>Sold by</span><select id="f-unit" onchange="document.getElementById('f-sqft-wrap').hidden=this.value!=='roll';document.getElementById('f-rate-lbl').textContent=this.value==='pcs'?'Rate per piece (₹)':'Rate per sq.ft (₹)'"><option value="roll" ${p.unit === 'roll' ? 'selected' : ''}>Roll (standard sq.ft × rate/sq.ft)</option><option value="sqft" ${p.unit === 'sqft' ? 'selected' : ''}>Sq.ft (cut piece)</option><option value="pcs" ${p.unit === 'pcs' ? 'selected' : ''}>Piece</option></select></label>
+      <label><span>Sold by</span><select id="f-unit" onchange="document.getElementById('f-sqft-wrap').hidden=this.value!=='roll';document.getElementById('f-rate-lbl').textContent=this.value==='pcs'?'Rate per piece (₹)':'Rate per sq.ft (₹)'"><option value="roll" ${p.unit === 'roll' ? 'selected' : ''}>Roll (standard sq.ft × rate/sq.ft)</option><option value="sqft" ${p.unit === 'sqft' ? 'selected' : ''}>Sq.ft (cut piece)</option><option value="pcs" ${p.unit === 'pcs' ? 'selected' : ''}>Piece (standee, frame, accessory — no sq.ft)</option></select></label>
       <label><span id="f-rate-lbl">${p.unit === 'pcs' ? 'Rate per piece (₹)' : 'Rate per sq.ft (₹)'}</span><input type="number" id="f-rate" value="${p.rate ?? ''}" min="0" step="0.01"></label>
       <div class="wide grid" id="f-sqft-wrap" ${p.unit !== 'roll' ? 'hidden' : ''} style="background:var(--bg);border-radius:8px;padding:10px">
         <label><span>Roll width (m)</span><input type="number" id="f-wm" class="num" value="${p.widthM || ''}" step="any" placeholder="3.20" oninput="calcRollSqft()"></label>
@@ -2882,7 +3070,7 @@ function openProduct(id) {
         <p class="help wide">Type width × length in meters and sq.ft fills in (1 m² = 10.764 sq.ft): 3.20 × 70 m = 2411 sq.ft. Or type the sq.ft directly.</p>
       </div>
     </div>
-    <p class="help">Roll price = standard sq.ft × rate. In a challan you type the number of rolls; sq.ft and amount multiply automatically.</p>
+    <p class="help">Roll price = standard sq.ft × rate. In a challan you type the number of rolls; sq.ft and amount multiply automatically. Sq.ft is not compulsory: a standee or any item sold by the piece is simply qty × rate.</p>
     <div class="form-foot"><span class="status" id="f-status"></span><div class="row end">${id ? `<button class="danger" onclick="askDelete('product','${id}')">Delete</button>` : ''}<button onclick="closeModal()">Cancel</button><button class="pri" id="f-save">Save</button></div></div>`);
   $('f-save').onclick = async () => {
     const name = $('f-pname').value.trim();
@@ -3024,10 +3212,11 @@ function showChBal() {
     (l.status === 'overdue' ? ` · ${l.overBy} days late` : '') +
     (S.customers[chCust].note ? ' · ' + S.customers[chCust].note : '');
 }
-function addLine(item) {
+// one item line, on the challan / invoice screen (default) or on a purchase bill (host = 'pu-lines')
+function addLine(item, host = 'ch-lines', onChange = recalcLines) {
   const d = document.createElement('div');
   d.className = 'line';
-  d.innerHTML = `<div class="pick"><input class="l-name" placeholder="Product / roll…" autocomplete="off" value="${esc(item?.name || '')}"><ul hidden></ul></div><input class="l-hsn hsn" placeholder="HSN" value="${esc(item?.hsn || '')}"><input type="number" class="l-qty" placeholder="rolls" min="0" step="any" value="${item?.qty ?? ''}"><input type="number" class="l-per" placeholder="sq.ft/unit" min="0" step="any" value="${item?.per ?? ''}"><input type="number" class="l-sqft" placeholder="sq.ft" readonly value="${item?.sqft ?? ''}"><input type="number" class="l-rate" placeholder="rate" min="0" step="0.01" value="${item?.rate ?? ''}"><div class="amt">₹0</div><button class="sm danger" title="Remove">×</button><input class="l-desc" placeholder="Description (printed under the item) — size, GSM, quality, job…" value="${esc(item?.desc || '')}" style="grid-column:1/-1;font-size:13px">`;
+  d.innerHTML = `<div class="pick"><input class="l-name" placeholder="Product / roll…" autocomplete="off" value="${esc(item?.name || '')}"><ul hidden></ul></div><input class="l-hsn hsn" placeholder="HSN" value="${esc(item?.hsn || '')}"><input type="number" class="l-qty" placeholder="rolls" min="0" step="any" value="${item?.qty ?? ''}"><input type="number" class="l-per" placeholder="sq.ft (opt.)" title="Sq.ft per unit. Leave blank for a standee, frame or any item priced per piece: amount = qty × rate" min="0" step="any" value="${item?.per ?? ''}"><input type="number" class="l-sqft" placeholder="sq.ft" readonly value="${item?.sqft ?? ''}"><input type="number" class="l-rate" placeholder="rate" min="0" step="0.01" value="${item?.rate ?? ''}"><div class="amt">₹0</div><button class="sm danger" title="Remove">×</button><input class="l-desc" placeholder="Description (printed under the item) — size, GSM, quality, job…" value="${esc(item?.desc || '')}" style="grid-column:1/-1;font-size:13px">`;
   d.dataset.pid = item?.pid || '';
   d.dataset.unit = item?.unit || 'roll';
   const inp = d.querySelector('.l-name'),
@@ -3065,7 +3254,9 @@ function addLine(item) {
     d.querySelector('.l-per').readOnly = item.unit !== 'roll';
     d.querySelector('.l-qty').placeholder = item.unit === 'roll' ? 'rolls' : item.unit === 'sqft' ? 'sq.ft' : 'pcs';
   }
+  let blurT;
   inp.addEventListener('focus', () => {
+    clearTimeout(blurT);
     idx = -1;
     show();
   });
@@ -3096,26 +3287,25 @@ function addLine(item) {
       pick(S.products[li.dataset.id]);
     }
   });
-  inp.addEventListener('blur', () => setTimeout(() => (ul.hidden = true), 150));
+  inp.addEventListener('blur', () => (blurT = setTimeout(() => (ul.hidden = true), 150)));
   d.querySelector('button').onclick = () => {
     d.remove();
-    if (!$('ch-lines').children.length) addLine();
-    recalcLines();
+    if (!$(host).children.length) addLine(undefined, host, onChange);
+    onChange();
   };
-  d.querySelectorAll('.l-qty,.l-per,.l-rate').forEach((x) => x.addEventListener('input', recalcLines));
-  $('ch-lines').appendChild(d);
+  d.querySelectorAll('.l-qty,.l-per,.l-rate').forEach((x) => x.addEventListener('input', onChange));
+  $(host).appendChild(d);
   if (!item) inp.focus();
 }
-function readLines() {
-  return [...$('ch-lines').children]
+function readLines(host = 'ch-lines') {
+  return [...$(host).children]
     .map((d) => {
       const unit = d.dataset.unit || 'roll',
         qty = Number(d.querySelector('.l-qty').value || 0),
         per = Number(d.querySelector('.l-per').value || 0),
         rate = Number(d.querySelector('.l-rate').value || 0);
-      const sqft = unit === 'pcs' ? 0 : Math.round(qty * per * 100) / 100;
-      const amount = Math.round((unit === 'pcs' ? qty * rate : sqft * rate) * 100) / 100;
-      d.querySelector('.l-sqft').value = unit === 'pcs' ? '' : sqft;
+      const { sqft, amount } = lineCalc(unit, qty, per, rate); // no sq.ft given → priced per piece
+      d.querySelector('.l-sqft').value = sqft || '';
       d.querySelector('.amt').textContent = inr(amount);
       return {
         pid: d.dataset.pid || '',
@@ -3279,7 +3469,7 @@ function docText(d) {
     d.items
       .map(
         (i) =>
-          `• ${i.name}${i.desc ? ' - ' + i.desc : ''} (HSN ${i.hsn}) ${fx(i.qty)} ${i.unit === 'roll' ? 'roll' : i.unit}${i.unit === 'roll' ? ' × ' + fx(i.per) + ' = ' + fx(i.sqft) + ' sq.ft' : ''} @ ₹${fx(i.rate)} = ${inr(i.amount)}`,
+          `• ${i.name}${i.desc ? ' - ' + i.desc : ''} (HSN ${i.hsn}) ${fx(i.qty)} ${unitLabel(i)}${unitLabel(i) === 'roll' ? ' × ' + fx(i.per) + ' = ' + fx(i.sqft) + ' sq.ft' : ''} @ ₹${fx(i.rate)} = ${inr(i.amount)}`,
       )
       .join('\n') +
     `\nTotal sq.ft: ${fx(docSqft(d))}\n${d.disc ? 'Discount: ' + inr(d.disc) + '\n' : ''}${d.freight ? 'Freight: ' + inr(d.freight) + '\n' : ''}*Total: ${inr(d.total)}*` +
@@ -3296,7 +3486,7 @@ function viewDoc(id) {
   const row = L.rows.find((r) => r.type === 'doc' && r.id === id);
   const pays = Object.values(S.payments).filter((p) => (p.against || []).some((a) => a.id === id));
   modal(`<h3>${KIND[d.kind]} ${esc(d.no)} · ${fmtD(d.date)}</h3><div class="row"><b>${esc(cname(d.cust))}</b>${d.by ? '<span class="chip dim">by ' + esc(d.by) + '</span>' : ''}${d.vehicle ? '<span class="muted">· ' + esc(d.vehicle) + '</span>' : ''}${d.fromChallan ? '<span class="chip dim">against ' + esc(agName(d.fromChallan)) + '</span>' : ''}${d.billed ? '<span class="chip dim">billed as ' + esc(agName(d.billed)) + '</span>' : ''}</div>
-  <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Item</th><th>HSN</th><th class="r">Qty</th><th class="r">Sq.ft</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${d.items.map((i) => `<tr><td>${esc(i.name)}${i.desc ? '<div class="small muted">' + esc(i.desc) + '</div>' : ''}</td><td class="num">${esc(i.hsn)}</td><td class="r num">${fx(i.qty)} ${i.unit === 'roll' ? 'roll' : i.unit}</td><td class="r num">${i.unit === 'pcs' ? '' : fx(i.sqft)}</td><td class="r num">${fx(i.rate)}</td><td class="r num">${inr(i.amount)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Item</th><th>HSN</th><th class="r">Qty</th><th class="r">Sq.ft</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${d.items.map((i) => `<tr><td>${esc(i.name)}${i.desc ? '<div class="small muted">' + esc(i.desc) + '</div>' : ''}</td><td class="num">${esc(i.hsn)}</td><td class="r num">${fx(i.qty)} ${unitLabel(i)}</td><td class="r num">${i.sqft ? fx(i.sqft) : ''}</td><td class="r num">${fx(i.rate)}</td><td class="r num">${inr(i.amount)}</td></tr>`).join('')}</tbody></table></div>
   <div class="totals"><table><tr><td class="muted">Total sq.ft</td><td class="r num">${fx(docSqft(d))}</td></tr><tr><td class="muted">Sub-total</td><td class="r num">${inr(d.sub)}</td></tr>${d.disc ? `<tr><td class="muted">Discount</td><td class="r num">-${inr(d.disc)}</td></tr>` : ''}${d.freight ? `<tr><td class="muted">Freight</td><td class="r num">${inr(d.freight)}</td></tr>` : ''}<tr><td><b>Total</b></td><td class="r num"><b>${inr(d.total)}</b></td></tr>${row ? `<tr><td class="muted">Received against this bill</td><td class="r num">${inr(d.total - row.left)}</td></tr><tr><td><b>Pending</b></td><td class="r num"><b style="color:${row.left > 0.5 ? 'var(--bad)' : 'var(--good)'}">${inr(row.left)}</b></td></tr>` : '<tr><td colspan="2" class="muted small">Challan already invoiced — see the invoice for balance.</td></tr>'}</table></div>
   ${pays.length ? '<div><div class="eyebrow">Payments linked</div>' + pays.map((p) => `<div class="small">${fmtD(p.date)} · ${esc(p.mode)} · <b class="num">${inr(p.against.find((a) => a.id === id).amount)}</b>${p.note ? ' · ' + esc(p.note) : ''}</div>`).join('') + '</div>' : ''}
   ${d.note ? '<p class="help">' + esc(d.note) + '</p>' : ''}
@@ -3490,9 +3680,9 @@ function docPDF(d) {
     n + 1,
     i.name + (i.desc ? '\n' + i.desc : ''),
     i.hsn,
-    fx(i.qty) + ' ' + (i.unit === 'roll' ? 'roll' : i.unit === 'pcs' ? 'pcs' : 'sq.ft'),
-    i.unit === 'roll' ? fx(i.per) : '',
-    i.unit === 'pcs' ? '' : fx(i.sqft),
+    fx(i.qty) + ' ' + unitLabel(i),
+    i.sqft ? fx(i.per) : '',
+    i.sqft ? fx(i.sqft) : '',
     rs2(i.rate),
     rs2(i.amount),
   ]);
@@ -3656,7 +3846,7 @@ function paymentsPDF() {
 
 /* ---------- ledger PDF / Excel ---------- */
 function ledgerRows(id) {
-  const l = custLedger(id);
+  const l = partyLedger(id);
   return { l, rows: l.rows.map((r) => [fmtD(r.date), r.label, r.debit ? rs2(r.debit) : '', r.credit ? rs2(r.credit) : '', rs2(r.bal)]) };
 }
 function ledgerPDF() {
@@ -3679,7 +3869,7 @@ function ledgerPDF() {
 function ledgerXLSX() {
   if (!lgCust) return;
   const c = S.customers[lgCust];
-  const l = custLedger(lgCust);
+  const l = partyLedger(lgCust);
   xlsxSave('Ledger_' + c.company.replace(/[^\w]+/g, '_') + '.xlsx', [
     {
       name: 'Ledger',
@@ -3824,8 +4014,8 @@ function dayReportPDF() {
         cname(d.cust),
         i.name,
         i.hsn,
-        fx(i.qty) + ' ' + (i.unit === 'roll' ? 'roll' : i.unit),
-        i.unit === 'pcs' ? '' : fx(i.sqft),
+        fx(i.qty) + ' ' + unitLabel(i),
+        i.sqft ? fx(i.sqft) : '',
         rs2(i.rate),
         rs2(i.amount),
       ]),
@@ -4057,7 +4247,7 @@ async function savePayment() {
 
 </script>
 <script>
-/* Flex Khata — party ledger screen */
+/* Flex Khata — party ledger screen (a customer's receivable, or a supplier's payable) */
 
 /* ---------- ledger ---------- */
 let lgCust = null;
@@ -4075,28 +4265,66 @@ function renderLedger() {
   $('lg-xlsx').disabled = !has;
   $('lg-copy').disabled = !has;
   if (!has) return;
-  const l = custLedger(lgCust),
-    c = S.customers[lgCust];
+  const l = partyLedger(lgCust),
+    c = S.customers[lgCust],
+    cr = l.group === 'creditor';
+  $('lg-debit-l').textContent = cr ? 'Total Paid (Debit)' : 'Total Billed (Debit)';
+  $('lg-credit-l').textContent = cr ? 'Total Bills (Credit)' : 'Total Received (Credit)';
+  $('lg-bal-l').textContent = cr ? 'Payable (you owe)' : 'Balance (owes you)';
+  $('lg-sqft-l').textContent = cr ? 'Sq.ft purchased' : 'Sq.ft bought';
   $('lg-debit').textContent = inr(l.debit);
   $('lg-credit').textContent = inr(l.credit);
   $('lg-bal').textContent = inr(l.bal);
   $('lg-days').textContent = l.pending.length ? l.days + ' days' : '—';
   $('lg-sqft').textContent = fx(l.sqft);
   $('lg-info').innerHTML =
-    `${esc(c.phone || '')} ${c.city ? '· ' + esc(c.city) : ''} ${c.gst ? '· ' + esc(c.gst) : ''} · credit ${l.creditDays} days · ${chip(l)}${c.note ? ' · ' + esc(c.note) : ''}`;
+    `<span class="chip ${cr ? 'warn' : 'dim'}">${GROUPS[l.group]}</span> ${esc(c.phone || '')} ${c.city ? '· ' + esc(c.city) : ''} ${c.gst ? '· ' + esc(c.gst) : ''} · credit ${l.creditDays} days · ${chip(l)}${c.note ? ' · ' + esc(c.note) : ''}`;
+  $('lg-actions').innerHTML = cr
+    ? `<button class="sm" onclick="editCustomerFromLedger()">Edit party</button><button class="sm pri" onclick="newPurchaseFor(lgCust)">+ Purchase bill</button>`
+    : `<button class="sm" onclick="editCustomerFromLedger()">Edit party</button><button class="sm" onclick="go('payment',lgCust)">+ Payment</button><button class="sm" onclick="newDoc('DC',lgCust)">+ Challan</button><button class="sm" onclick="newDoc('INV',lgCust)">+ Invoice</button>`;
+  $('lg-head').innerHTML = cr
+    ? '<tr><th>Date</th><th>Particulars</th><th class="r">Debit (paid)</th><th class="r">Credit (bill)</th><th class="r">Payable</th><th></th></tr>'
+    : '<tr><th>Date</th><th>Particulars</th><th class="r">Debit (goods)</th><th class="r">Credit (payment)</th><th class="r">Balance</th><th></th></tr>';
+  const act = (r) =>
+    r.type === 'doc'
+      ? `<button class="sm" onclick="viewDoc('${r.id}')">View</button><button class="sm" onclick="editDoc('${r.id}')">Edit</button><button class="sm" onclick="downloadDoc('${r.id}')">PDF</button>`
+      : r.type === 'payment'
+        ? `<button class="sm" onclick="viewPayment('${r.id}')">View</button><button class="sm" onclick="editPayment('${r.id}')">Edit</button><button class="sm" onclick="receiptPDF('${r.id}')">PDF</button>`
+        : r.type === 'purchase' || r.type === 'paid'
+          ? `<button class="sm" onclick="editPurchase('${r.id}')">Edit</button>`
+          : `<button class="sm" onclick="openCustomer('${lgCust}')">Edit</button>`;
+  const pend = (r) => {
+    if (cr) {
+      if (r.type !== 'purchase') return '';
+      const p = l.pending.find((x) => x.id === r.id);
+      return p
+        ? ` <span class="chip ${p.left < p.amount - 0.5 ? 'warn' : 'bad'}">pending ${inr(p.left)}</span>`
+        : ' <span class="chip good">paid</span>';
+    }
+    return r.debit && r.left > 0.5
+      ? ` <span class="chip ${r.left < r.debit - 0.5 ? 'warn' : 'bad'}">pending ${inr(r.left)}</span>`
+      : r.debit
+        ? ' <span class="chip good">paid</span>'
+        : '';
+  };
   $('lg-table').querySelector('tbody').innerHTML = l.rows.length
     ? l.rows
         .map(
           (r) =>
-            `<tr><td class="num">${fmtD(r.date)}</td><td class="small">${esc(r.label)}${r.debit && r.left > 0.5 ? ` <span class="chip ${r.left < r.debit - 0.5 ? 'warn' : 'bad'}">pending ${inr(r.left)}</span>` : r.debit ? ' <span class="chip good">paid</span>' : ''}</td><td class="r num">${r.debit ? inr(r.debit) : ''}</td><td class="r num">${r.credit ? inr(r.credit) : ''}</td><td class="r num"><b>${inr(r.bal)}</b></td><td><div class="row" style="flex-wrap:nowrap">${r.type === 'doc' ? `<button class="sm" onclick="viewDoc('${r.id}')">View</button><button class="sm" onclick="editDoc('${r.id}')">Edit</button><button class="sm" onclick="downloadDoc('${r.id}')">PDF</button>` : r.type === 'payment' ? `<button class="sm" onclick="viewPayment('${r.id}')">View</button><button class="sm" onclick="editPayment('${r.id}')">Edit</button><button class="sm" onclick="receiptPDF('${r.id}')">PDF</button>` : `<button class="sm" onclick="openCustomer('${lgCust}')">Edit</button>`}</div></td></tr>`,
+            `<tr><td class="num">${fmtD(r.date)}</td><td class="small">${esc(r.label)}${pend(r)}</td><td class="r num">${r.debit ? inr(r.debit) : ''}</td><td class="r num">${r.credit ? inr(r.credit) : ''}</td><td class="r num"><b>${inr(r.bal)}</b></td><td><div class="row" style="flex-wrap:nowrap">${act(r)}</div></td></tr>`,
         )
         .join('')
     : '<tr><td colspan="6" class="muted">No entries for this party yet.</td></tr>';
+  $('lg-pend-title').textContent = cr ? 'Unpaid supplier bills' : 'Unpaid bills (oldest paid first)';
+  $('lg-pend-head').innerHTML = cr
+    ? '<tr><th>Bill</th><th>Date</th><th class="r">Amount</th><th class="r">Paid</th><th class="r">Pending</th><th>Due on</th></tr>'
+    : '<tr><th>Bill</th><th>Date</th><th class="r">Total</th><th class="r">Received</th><th class="r">Pending</th><th class="r">Days</th></tr>';
   $('lg-pend-table').querySelector('tbody').innerHTML = l.pending.length
     ? l.pending
-        .map(
-          (p) =>
-            `<tr><td class="num">${esc(p.no)}</td><td class="num">${fmtD(p.date)}</td><td class="r num">${inr(p.debit)}</td><td class="r num">${inr(p.debit - p.left)}</td><td class="r num"><b>${inr(p.left)}</b></td><td class="r num">${daysBetween(p.date, today())}</td></tr>`,
+        .map((p) =>
+          cr
+            ? `<tr><td class="num">${esc(p.no)}</td><td class="num">${fmtD(p.date)}</td><td class="r num">${inr(p.amount)}</td><td class="r num">${inr(p.amount - p.left)}</td><td class="r num"><b>${inr(p.left)}</b></td><td class="num">${fmtD(p.due)}${daysBetween(p.due, today()) > 0 ? ` <span class="chip bad">${daysBetween(p.due, today())} days late</span>` : ''}</td></tr>`
+            : `<tr><td class="num">${esc(p.no)}</td><td class="num">${fmtD(p.date)}</td><td class="r num">${inr(p.debit)}</td><td class="r num">${inr(p.debit - p.left)}</td><td class="r num"><b>${inr(p.left)}</b></td><td class="r num">${daysBetween(p.date, today())}</td></tr>`,
         )
         .join('')
     : '<tr><td colspan="6" class="muted">All clear.</td></tr>';
@@ -4105,17 +4333,20 @@ function editCustomerFromLedger() {
   if (lgCust) openCustomer(lgCust);
 }
 function ledgerText(id) {
-  const l = custLedger(id),
-    c = S.customers[id];
+  const l = partyLedger(id),
+    c = S.customers[id],
+    cr = l.group === 'creditor';
   return (
-    `*${settings().name}* — Account: ${c.company}\n` +
+    `*${settings().name}* — Account: ${c.company} (${GROUPS[l.group]})\n` +
     l.rows
       .map(
         (r) =>
-          `${fmtD(r.date)} ${r.type === 'payment' ? 'Received' : r.no} ${r.debit ? '+' + inr(r.debit) : '-' + inr(r.credit)} → ${inr(r.bal)}`,
+          `${fmtD(r.date)} ${r.type === 'payment' ? 'Received' : r.type === 'paid' ? 'Paid' : r.no} ${
+            cr ? (r.credit ? '+' + inr(r.credit) : '-' + inr(r.debit)) : r.debit ? '+' + inr(r.debit) : '-' + inr(r.credit)
+          } → ${inr(r.bal)}`,
       )
       .join('\n') +
-    `\n\n*Balance: ${inr(l.bal)}*` +
+    `\n\n*${cr ? 'Payable' : 'Balance'}: ${inr(l.bal)}*` +
     (l.pending.length ? ` (${l.days} days)` : '')
   );
 }
@@ -4125,17 +4356,35 @@ function copyLedgerText() {
 
 </script>
 <script>
-/* Flex Khata — purchase bills (bills payable) */
+/* Flex Khata — purchase bills (Sundry Creditors · bills payable)
+
+   A purchase is entered as a bill from a supplier party, with the items bought when they are known: the items
+   give the amount, go into the Purchase Register, and bring the goods into stock by themselves. A bill can
+   also be entered with the amount alone (an old bill, a service). */
 
 /* ---------- purchases ---------- */
-let puEditing = null;
-function puPending(p) {
-  return Math.max(0, Number(p.amount || 0) - Number(p.paid || 0));
-}
+let puEditing = null,
+  puCust = null;
 const fmtPuNo = (n) => 'PB-' + String(n).padStart(4, '0');
 const nextPuNo = () => fmtPuNo(settings().pnext || 1);
+function recalcPuLines() {
+  const items = readLines('pu-lines');
+  const sub = Math.round(items.reduce((a, i) => a + i.amount, 0) * 100) / 100;
+  $('pu-sqft').textContent = fx(items.reduce((a, i) => a + i.sqft, 0));
+  const amt = $('pu-amt');
+  amt.readOnly = items.length > 0;
+  if (items.length) amt.value = sub;
+  $('pu-amt-hint').textContent = items.length ? 'from the items' : 'no items — type the bill amount';
+}
+function resetPuLines(items) {
+  $('pu-lines').innerHTML = '';
+  (items || []).forEach((i) => addLine(i, 'pu-lines', recalcPuLines));
+  while ($('pu-lines').children.length < 2) addLine(undefined, 'pu-lines', recalcPuLines);
+  recalcPuLines();
+}
 function resetPurchase() {
   puEditing = null;
+  puCust = null;
   $('pu-no').value = nextPuNo();
   $('puTitle').textContent = 'Purchase Bills';
   $('pu-cancel').hidden = true;
@@ -4145,12 +4394,38 @@ function resetPurchase() {
   $('pu-date').value = today();
   $('pu-due').value = '';
   $('pu-status').textContent = '';
+  $('pu-bal').textContent = '';
+  resetPuLines();
+  document.activeElement?.blur();
+}
+// start a purchase bill for a supplier (from the ledger screen)
+function newPurchaseFor(cid) {
+  resetPurchase();
+  if (cid && S.customers[cid]) {
+    puCust = cid;
+    $('pu-sup').value = cname(cid);
+    showPuBal();
+  }
+  go('purchases');
+}
+function showPuBal() {
+  if (!puCust) {
+    $('pu-bal').textContent = '';
+    return;
+  }
+  const l = partyLedger(puCust);
+  $('pu-bal').textContent =
+    (l.group === 'creditor' ? 'Payable to this supplier: ' : 'This party is a customer (Sundry Debtor). Their balance: ') +
+    inr(l.bal) +
+    (l.status === 'overdue' ? ` · ${l.overBy} days late` : '');
 }
 function editPurchase(id) {
   const p = S.purchases[id];
   if (!p) return;
   closeModal();
+  resetPurchase();
   puEditing = id;
+  puCust = p.cust || null;
   $('puTitle').textContent = 'Edit Bill · ' + p.ref;
   $('pu-cancel').hidden = false;
   $('pu-sup').value = p.supplier;
@@ -4158,23 +4433,61 @@ function editPurchase(id) {
   $('pu-no').value = p.no || '';
   $('pu-date').value = p.date;
   $('pu-due').value = p.due || '';
-  $('pu-amt').value = p.amount;
   $('pu-paid').value = p.paid || 0;
   $('pu-note').value = p.note || '';
+  resetPuLines(p.items || []);
+  if (!(p.items || []).length) $('pu-amt').value = p.amount;
+  showPuBal();
   go('purchases');
+}
+// the supplier typed on the bill: the picked party, else a party of that name, else a new Sundry Creditor
+async function supplierParty(name, statusId) {
+  if (puCust && S.customers[puCust]) return puCust;
+  const nm = name.toLowerCase();
+  const found = Object.values(S.customers).find((c) => c.company.trim().toLowerCase() === nm);
+  if (found) return found.id;
+  const cid = uid('c');
+  const doc = {
+    id: cid,
+    company: name,
+    group: 'creditor',
+    name: '',
+    phone: '',
+    gst: '',
+    city: '',
+    addr: '',
+    credit: settings().credit,
+    opening: 0,
+    openingDate: today(),
+    note: '',
+    created: today(),
+  };
+  if (!(await write('customers', cid, doc, statusId))) return null;
+  S.customers[cid] = doc;
+  return cid;
 }
 async function savePurchase() {
   const st = $('pu-status');
   st.className = 'status err';
-  const supplier = $('pu-sup').value.trim(),
-    ref = $('pu-ref').value.trim(),
-    amount = Number($('pu-amt').value || 0);
-  if (!supplier) {
+  const name = $('pu-sup').value.trim(),
+    ref = $('pu-ref').value.trim();
+  if (!name) {
     st.textContent = 'Supplier name is required';
     return;
   }
+  const items = readLines('pu-lines');
+  const sub = Math.round(items.reduce((a, i) => a + i.amount, 0) * 100) / 100;
+  const amount = items.length ? sub : Number($('pu-amt').value || 0);
   if (amount <= 0) {
-    st.textContent = 'Enter the bill amount';
+    st.textContent = items.length ? 'Enter quantity and rate for the items' : 'Enter the bill amount, or add the items bought';
+    return;
+  }
+  $('pu-save').disabled = true;
+  st.className = 'status';
+  st.textContent = 'Saving…';
+  const cid = await supplierParty(name, 'pu-status');
+  if (!cid) {
+    $('pu-save').disabled = false;
     return;
   }
   const isNew = !puEditing;
@@ -4183,19 +4496,19 @@ async function savePurchase() {
   const doc = {
     id,
     no,
-    supplier,
+    cust: cid,
+    supplier: cname(cid),
     ref: ref || no,
     by: S.purchases[id]?.by || whoAmI(),
     date: $('pu-date').value || today(),
     due: $('pu-due').value || $('pu-date').value || today(),
+    items,
+    sub,
     amount,
     paid: Number($('pu-paid').value || 0),
     note: $('pu-note').value.trim(),
     created: S.purchases[id]?.created || new Date().toISOString(),
   };
-  $('pu-save').disabled = true;
-  st.className = 'status';
-  st.textContent = 'Saving…';
   const ok = isNew
     ? await writeNumbered(
         'purchases',
@@ -4214,6 +4527,14 @@ async function savePurchase() {
     toast('Purchase bill ' + (isNew ? 'saved' : 'updated'));
     resetPurchase();
     renderAll();
+    st.className = 'status';
+    st.textContent =
+      doc.ref +
+      ' saved' +
+      (items.filter((i) => i.pid).length ? ' · goods added to stock' : '') +
+      ' · ' +
+      cname(cid) +
+      ' is under Sundry Creditors';
   }
   $('pu-save').disabled = false;
 }
@@ -4221,10 +4542,8 @@ function renderPurchases() {
   const q = $('puSearch').value.toLowerCase(),
     f = $('puFilter').value,
     t = today();
-  const sups = [...new Set(Object.values(S.purchases).map((p) => p.supplier))].sort();
-  $('supList').innerHTML = sups.map((s) => `<option value="${esc(s)}">`).join('');
   const list = Object.values(S.purchases)
-    .filter((p) => (f === 'all' || puPending(p) > 0.5) && (!q || (p.supplier + ' ' + p.ref).toLowerCase().includes(q)))
+    .filter((p) => (f === 'all' || puPending(p) > 0.5) && (!q || (p.supplier + ' ' + p.ref + ' ' + (p.no || '')).toLowerCase().includes(q)))
     .sort((a, b) => a.date.localeCompare(b.date));
   $('puEmpty').hidden = !S.ready || Object.keys(S.purchases).length > 0;
   $('puTable').querySelector('tbody').innerHTML = list.length
@@ -4232,7 +4551,19 @@ function renderPurchases() {
         .map((p) => {
           const od = Math.max(0, daysBetween(p.due || p.date, t)),
             pend = puPending(p);
-          return `<tr><td class="num">${fmtD(p.date)}</td><td class="num">${esc(p.ref)}${p.no && p.no !== p.ref ? '<div class="small muted">' + esc(p.no) + '</div>' : ''}</td><td>${esc(p.supplier)}${p.note ? '<div class="small muted">' + esc(p.note) + '</div>' : ''}</td><td class="r num">${inr(p.amount)}</td><td class="r num">${inr(p.paid)}</td><td class="r num"><b>${inr(pend)}</b></td><td class="num">${fmtD(p.due || p.date)}</td><td class="r">${pend > 0.5 ? (od > 0 ? `<span class="chip bad">${od} days</span>` : '<span class="chip warn">due</span>') : '<span class="chip good">paid</span>'}</td><td><div class="row" style="flex-wrap:nowrap"><button class="sm" onclick="editPurchase('${p.id}')">Edit</button><button class="sm danger" onclick="askDelete('purchase','${p.id}')">×</button></div></td></tr>`;
+          const items = (p.items || []).length
+            ? '<div class="small muted">' +
+              esc(p.items.map((i) => i.name + ' ×' + i.qty).join(', ')) +
+              (purSqft(p) ? ' · ' + fx(purSqft(p)) + ' sq.ft' : '') +
+              '</div>'
+            : p.note
+              ? '<div class="small muted">' + esc(p.note) + '</div>'
+              : '';
+          const sup =
+            p.cust && S.customers[p.cust]
+              ? `<a href="#" onclick="go('ledger','${p.cust}');return false">${esc(p.supplier)}</a>`
+              : esc(p.supplier);
+          return `<tr><td class="num">${fmtD(p.date)}</td><td class="num">${esc(p.ref)}${p.no && p.no !== p.ref ? '<div class="small muted">' + esc(p.no) + '</div>' : ''}</td><td>${sup}${items}</td><td class="r num">${inr(p.amount)}</td><td class="r num">${inr(p.paid)}</td><td class="r num"><b>${inr(pend)}</b></td><td class="num">${fmtD(p.due || p.date)}</td><td class="r">${pend > 0.5 ? (od > 0 ? `<span class="chip bad">${od} days</span>` : '<span class="chip warn">due</span>') : '<span class="chip good">paid</span>'}</td><td><div class="row" style="flex-wrap:nowrap"><button class="sm" onclick="editPurchase('${p.id}')">Edit</button><button class="sm danger" onclick="askDelete('purchase','${p.id}')">×</button></div></td></tr>`;
         })
         .join('')
     : '<tr><td colspan="9" class="muted">No purchase bills.</td></tr>';
@@ -4268,6 +4599,19 @@ function stockIndex() {
     for (const i of d.items)
       if (i.pid) add(i.pid, { date: d.date, created: d.created || '', kind: 'sale', qty: Number(i.qty || 0), id: d.id, doc: d });
   }
+  // a purchase bill with items brings those goods in — no separate Stock In entry is needed for it
+  for (const p of Object.values(S.purchases))
+    for (const i of p.items || [])
+      if (i.pid)
+        add(i.pid, {
+          date: p.date,
+          created: p.created || '',
+          kind: 'in',
+          qty: Number(i.qty || 0),
+          id: p.id,
+          pur: p,
+          entry: { head: 'Purchase bill ' + (p.ref || p.no || ''), party: p.supplier, note: '' },
+        });
   for (const pid in idx) idx[pid].sort((a, b) => moveKey(a).localeCompare(moveKey(b)));
   return idx;
 }
@@ -4486,7 +4830,7 @@ function openStockEntry(kind, id) {
   const heads = isIn ? STOCK_IN_HEADS : STOCK_OUT_HEADS;
   const prodName = e ? S.products[e.pid]?.name || e.name || '' : '';
   modal(`<h3>${e ? 'Edit ' : ''}${isIn ? 'Stock In — goods received in the godown' : 'Stock Out — not a sale'}</h3>
-    ${isIn ? '' : '<p class="help">Only for goods that leave without a challan for a known reason (damage, sample, own use). Anything sold must go on a challan.</p>'}
+    ${isIn ? '<p class="help">For goods that arrive without a purchase bill (opening stock, return from a party). A purchase bill with items (Purchases screen) adds its goods to stock by itself — do not enter it here again.</p>' : '<p class="help">Only for goods that leave without a challan for a known reason (damage, sample, own use). Anything sold must go on a challan.</p>'}
     <div class="grid">
       <label><span class="req">Date</span><input type="date" id="f-date" value="${e ? e.date : today()}"></label>
       <label><span>${isIn ? 'Source' : 'Reason'}</span><select id="f-head">${heads.map((h) => `<option${e && e.head === h ? ' selected' : ''}>${h}</option>`).join('')}</select></label>
@@ -5019,6 +5363,7 @@ function setReport(t) {
   document.querySelectorAll('#rpSeg button').forEach((b) => b.classList.toggle('on', b.dataset.r === t));
   $('rp-party-wrap').hidden = t !== 'ledger';
   $('rp-sort-wrap').hidden = !(t === 'recv' || t === 'pay');
+  $('rp-view-wrap').hidden = !(t === 'sales' || t === 'purchase');
   renderReport();
 }
 const fyStart = () => {
@@ -5063,7 +5408,8 @@ function renderReport() {
     align = ['', '', '', 'r', '', 'r'];
     const L = allLedgers();
     const items = [];
-    for (const [cid, l] of Object.entries(L))
+    for (const [cid, l] of Object.entries(L)) {
+      if (!isDebtorLedger(l)) continue; // suppliers are in Bills Payable
       for (const p of l.pending) {
         if (p.date < f || p.date > t) continue;
         const due = new Date(p.date);
@@ -5080,6 +5426,7 @@ function renderReport() {
           cid,
         });
       }
+    }
     items.sort(srt);
     rows = items.map((i) => [fmtTally(i.date), i.ref, i.party, inr(i.amt), fmtTally(i.due), i.od || '']);
     foot = ['', '', 'Grand Total', inr(items.reduce((a, i) => a + i.amt, 0)), '', ''];
@@ -5126,6 +5473,10 @@ function renderReport() {
       total: items.reduce((a, i) => a + i.amt, 0),
     };
   } else if (rpType === 'ledger') {
+    if (rpCust && !S.customers[rpCust]) {
+      rpCust = null; // the party was deleted meanwhile
+      $('rp-cust').value = '';
+    }
     title = rpCust ? cname(rpCust) : 'Ledger Account';
     sub = rpCust
       ? 'Ledger Account<br>' + esc([S.customers[rpCust].addr, S.customers[rpCust].city].filter(Boolean).join(', '))
@@ -5133,23 +5484,39 @@ function renderReport() {
     head = ['Date', 'Particulars', 'Vch Type', 'Vch No.', 'Debit', 'Credit'];
     align = ['', '', '', '', 'r', 'r'];
     if (rpCust) {
-      const l = custLedger(rpCust);
+      const l = partyLedger(rpCust);
+      sub += '<br>' + GROUPS[l.group];
       const all = l.rows;
       const before = all.filter((r) => r.date < f).reduce((a, r) => a + r.debit - r.credit, 0);
       const inR = all.filter((r) => r.date >= f && r.date <= t);
       const items = inR.map((r) =>
         r.type === 'payment'
           ? { d: r.date, p: 'By ' + S.payments[r.id].mode, vt: 'Receipt', vn: '', dr: '', cr: r.credit, id: r.id, type: 'payment' }
-          : {
-              d: r.date,
-              p: 'To Sales',
-              vt: r.type === 'opening' ? 'Opening' : S.docs[r.id].kind === 'INV' ? 'Sales' : 'Challan',
-              vn: r.no,
-              dr: r.debit,
-              cr: '',
-              id: r.id,
-              type: r.type,
-            },
+          : r.type === 'purchase'
+            ? { d: r.date, p: 'By Purchase', vt: 'Purchase', vn: r.no, dr: '', cr: r.credit, id: r.id, type: 'purchase' }
+            : r.type === 'paid'
+              ? { d: r.date, p: 'To Cash / Bank', vt: 'Payment', vn: '', dr: r.debit, cr: '', id: r.id, type: 'paid' }
+              : r.type === 'opening'
+                ? {
+                    d: r.date,
+                    p: r.debit ? 'To Opening' : 'By Opening',
+                    vt: 'Opening',
+                    vn: r.no,
+                    dr: r.debit || '',
+                    cr: r.credit || '',
+                    id: r.id,
+                    type: 'opening',
+                  }
+                : {
+                    d: r.date,
+                    p: 'To Sales',
+                    vt: S.docs[r.id].kind === 'INV' ? 'Sales' : 'Challan',
+                    vn: r.no,
+                    dr: r.debit,
+                    cr: '',
+                    id: r.id,
+                    type: r.type,
+                  },
       );
       rows = [];
       if (before) rows.push([fmtTally(f), 'Opening Balance', '', '', before > 0 ? inr(before) : '', before < 0 ? inr(-before) : '', '']);
@@ -5165,7 +5532,9 @@ function renderReport() {
             ? `<button class="sm" onclick="viewDoc('${i.id}')">View</button><button class="sm" onclick="editDoc('${i.id}')">Edit</button>`
             : i.type === 'payment'
               ? `<button class="sm" onclick="viewPayment('${i.id}')">View</button><button class="sm" onclick="editPayment('${i.id}')">Edit</button>`
-              : '',
+              : i.type === 'purchase' || i.type === 'paid'
+                ? `<button class="sm" onclick="editPurchase('${i.id}')">Edit</button>`
+                : '',
         ]),
       );
       const dr = items.reduce((a, i) => a + (i.dr || 0), 0) + (before > 0 ? before : 0),
@@ -5176,6 +5545,83 @@ function renderReport() {
       head = head.concat(['']);
       align = align.concat(['']);
       rpData = { head: head.slice(0, 6), rows: rows.map((r) => r.slice(0, 6)), total: null };
+    }
+  } else if ($('rp-view').value === 'all') {
+    // voucher-wise: every bill in the period
+    const isSales = rpType === 'sales';
+    title = isSales ? 'Sales Register' : 'Purchase Register';
+    sub = 'All entries';
+    if (isSales) {
+      head = ['Date', 'Vch No.', "Party's Name", 'Vch Type', 'Sq.ft', 'Amount', ''];
+      align = ['', '', '', '', 'r', 'r', ''];
+      const items = Object.values(S.docs)
+        .filter((d) => isDebit(d) && d.date >= f && d.date <= t)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.no.localeCompare(b.no));
+      const vt = (d) => (d.kind === 'INV' ? 'Sales' : 'Challan (unbilled)');
+      rows = items.map((d) => [
+        fmtTally(d.date),
+        d.no,
+        cname(d.cust),
+        vt(d),
+        fx(docSqft(d)),
+        inr(d.total),
+        `<button class="sm" onclick="viewDoc('${d.id}')">View</button>`,
+      ]);
+      const tot = items.reduce((a, d) => a + d.total, 0),
+        sq = items.reduce((a, d) => a + docSqft(d), 0);
+      foot = ['', '', 'Grand Total', '', fx(sq), inr(tot), ''];
+      rpData = {
+        head: head.slice(0, 6),
+        rows: items.map((d) => [fmtD(d.date), d.no, cname(d.cust), vt(d), docSqft(d), d.total]),
+        total: tot,
+      };
+    } else {
+      head = ['Date', 'Vch No.', "Party's Name", 'Supplier Bill No.', 'Items', 'Sq.ft', 'Amount', 'Paid', 'Pending', ''];
+      align = ['', '', '', '', '', 'r', 'r', 'r', 'r', ''];
+      const items = Object.values(S.purchases)
+        .filter((p) => p.date >= f && p.date <= t)
+        .sort((a, b) => a.date.localeCompare(b.date) || String(a.no || '').localeCompare(String(b.no || '')));
+      const itemsOf = (p) => ((p.items || []).length ? p.items.map((i) => i.name + ' ×' + i.qty).join(', ') : p.note || '');
+      rows = items.map((p) => [
+        fmtTally(p.date),
+        p.no || '',
+        p.supplier,
+        p.ref !== p.no ? p.ref : '',
+        `<span class="small">${esc(itemsOf(p))}</span>`,
+        purSqft(p) ? fx(purSqft(p)) : '',
+        inr(p.amount),
+        inr(p.paid || 0),
+        inr(puPending(p)),
+        `<button class="sm" onclick="editPurchase('${p.id}')">Edit</button>`,
+      ]);
+      const tot = items.reduce((a, p) => a + Number(p.amount || 0), 0);
+      foot = [
+        '',
+        '',
+        'Grand Total',
+        '',
+        '',
+        fx(items.reduce((a, p) => a + purSqft(p), 0)),
+        inr(tot),
+        inr(items.reduce((a, p) => a + Number(p.paid || 0), 0)),
+        inr(items.reduce((a, p) => a + puPending(p), 0)),
+        '',
+      ];
+      rpData = {
+        head: head.slice(0, 9),
+        rows: items.map((p) => [
+          fmtD(p.date),
+          p.no || '',
+          p.supplier,
+          p.ref !== p.no ? p.ref : '',
+          itemsOf(p),
+          purSqft(p) || '',
+          p.amount,
+          p.paid || 0,
+          puPending(p),
+        ]),
+        total: tot,
+      };
     }
   } else {
     const isSales = rpType === 'sales';
@@ -5244,6 +5690,7 @@ function exportCustomers() {
     [
       [
         'Company',
+        'Group',
         'Contact',
         'Phone',
         'GSTIN',
@@ -5263,6 +5710,7 @@ function exportCustomers() {
         const l = L[c.id];
         return [
           c.company,
+          GROUPS[partyGroup(c)],
           c.name,
           c.phone,
           c.gst,
@@ -5280,7 +5728,7 @@ function exportCustomers() {
         ];
       }),
     ],
-    'Customers',
+    'Parties',
   );
 }
 function exportProducts() {
@@ -5387,10 +5835,10 @@ function exportPayments() {
 }
 function exportAllLedgers() {
   const sheets = [];
-  const sum = [['Party', 'Phone', 'Total Debit', 'Total Credit', 'Balance', 'Oldest due days']];
+  const sum = [['Party', 'Group', 'Phone', 'Total Debit', 'Total Credit', 'Balance', 'Oldest due days']];
   for (const c of Object.values(S.customers).sort((a, b) => a.company.localeCompare(b.company))) {
-    const l = custLedger(c.id);
-    sum.push([c.company, c.phone || '', l.debit, l.credit, l.bal, l.pending.length ? l.days : 0]);
+    const l = partyLedger(c.id);
+    sum.push([c.company, GROUPS[partyGroup(c)], c.phone || '', l.debit, l.credit, l.bal, l.pending.length ? l.days : 0]);
     sheets.push({
       name: c.company.replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31),
       rows: [
@@ -5859,6 +6307,16 @@ async function loadSamples() {
     { id: 'c_s2', company: '(Sample) Om Sai Printers', name: 'Suresh', phone: '90000 00002', city: 'Vashi', credit: 7, opening: 0 },
     { id: 'c_s3', company: '(Sample) Pixel Point Advertising', name: 'Imran', phone: '90000 00003', city: 'Nerul', credit: 30, opening: 0 },
     { id: 'c_s4', company: '(Sample) New Era Signs', name: 'Deepak', phone: '90000 00004', city: 'Panvel', credit: 15, opening: 12000 },
+    {
+      id: 'c_s5',
+      company: '(Sample) Flex Supplier Pvt. Ltd.',
+      name: 'Mehta',
+      phone: '90000 00005',
+      city: 'Bhiwandi',
+      credit: 30,
+      opening: 0,
+      group: 'creditor',
+    },
   ];
   for (const c of C) put('customers', { gst: '', addr: '', note: '', openingDate: day(60), created: day(60), sample: true, ...c });
 
@@ -5930,7 +6388,7 @@ async function loadSamples() {
   // bills — same arithmetic as the challan screen: rolls × sq.ft per roll × rate
   const item = (p, qty) => {
     const per = p.unit === 'roll' ? p.sqft : p.unit === 'sqft' ? 1 : 0;
-    const sqft = p.unit === 'pcs' ? 0 : Math.round(qty * per * 100) / 100;
+    const { sqft, amount } = lineCalc(p.unit, qty, per, p.rate);
     return {
       pid: p.id,
       name: p.name,
@@ -5941,7 +6399,7 @@ async function loadSamples() {
       per,
       sqft,
       rate: p.rate,
-      amount: Math.round((p.unit === 'pcs' ? qty * p.rate : sqft * p.rate) * 100) / 100,
+      amount,
     };
   };
   const bill = (id, kind, no, cust, ago, items, extra) => {
@@ -5991,30 +6449,52 @@ async function loadSamples() {
   pay('pm_s2', 'S-RC-02', 'c_s2', 12, 17627, 'UPI', [{ id: 'inv_s1', amount: 17627 }], 'UPI ref sample');
   pay('pm_s3', 'S-RC-03', 'c_s3', 2, 15000, 'Cash', []);
 
-  // one supplier bill
+  // supplier bills (Sundry Creditor): an older one entered by amount, and one with items — its 10 rolls go into
+  // stock by themselves
   put('purchases', {
     id: 'pu_s1',
     no: 'S-PB-01',
+    cust: 'c_s5',
     supplier: '(Sample) Flex Supplier Pvt. Ltd.',
-    ref: 'S-PB-01',
+    ref: 'LP/01234',
     by: '',
     date: day(30),
     due: day(15),
+    items: [],
+    sub: 0,
     amount: 450000,
     paid: 200000,
-    note: '30 rolls',
+    note: '30 rolls, before the app',
     created: at(30, 12),
     sample: true,
   });
+  const buy = (p, qty, rate) => ({ ...item(p, qty), rate, amount: lineCalc(p.unit, qty, item(p, qty).per, rate).amount });
+  const puItems = [buy(P.flex, 10, 4.2)];
+  put('purchases', {
+    id: 'pu_s2',
+    no: 'S-PB-02',
+    cust: 'c_s5',
+    supplier: '(Sample) Flex Supplier Pvt. Ltd.',
+    ref: 'LP/01301',
+    by: '',
+    date: day(15),
+    due: day(-15),
+    items: puItems,
+    sub: puItems[0].amount,
+    amount: puItems[0].amount,
+    paid: 0,
+    note: '',
+    created: at(15, 10),
+    sample: true,
+  });
 
-  // godown: opening count, one stock-in, and yesterday's count — 1 roll of Normal Flex short on purpose
+  // godown: opening count, the purchase bill above (10 rolls in), and yesterday's count — 1 roll of Normal Flex short on purpose
   const stock = (id, kind, p, ago, qty, hour, extra) =>
     put('stock', { id, kind, date: day(ago), pid: p.id, name: p.name, qty, by: '', created: at(ago, hour), sample: true, ...extra });
   stock('sk_s1', 'count', P.flex, 45, 20, 9);
   stock('sk_s2', 'count', P.star, 45, 10, 9);
   stock('sk_s3', 'count', P.back, 45, 6, 9);
   stock('sk_s4', 'count', P.eye, 45, 40, 9);
-  stock('sk_s5', 'in', P.flex, 15, 10, 10, { head: 'Purchase', party: '(Sample) Flex Supplier Pvt. Ltd.', note: '' });
   stock('sk_s6', 'count', P.flex, 1, 24, 19);
   stock('sk_s7', 'count', P.star, 1, 9, 19);
 
@@ -6049,7 +6529,9 @@ async function removeSamples() {
   const st = $('st-sample-status');
   $('st-sample').disabled = true;
   const isSample = (col, d) =>
-    d.sample || ((col === 'docs' || col === 'payments') && S.customers[d.cust]?.sample) || (col === 'stock' && S.products[d.pid]?.sample);
+    d.sample ||
+    ((col === 'docs' || col === 'payments' || col === 'purchases') && S.customers[d.cust]?.sample) ||
+    (col === 'stock' && S.products[d.pid]?.sample);
   const list = [];
   for (const col of ['stock', 'cash', 'docs', 'payments', 'purchases', 'customers', 'products'])
     for (const d of Object.values(S[col])) if (isSample(col, d)) list.push({ col, id: d.id, doc: undefined });
@@ -6185,8 +6667,18 @@ attachPicker('rp-cust', 'rp-cust-list', (id) => {
   rpCust = id;
   renderReport();
 });
+attachPicker(
+  'pu-sup',
+  'pu-sup-list',
+  (id) => {
+    puCust = id;
+    showPuBal();
+  },
+  { group: 'creditor' },
+);
 resetDoc();
 resetPayment();
+resetPurchase();
 route();
 
 (async () => {

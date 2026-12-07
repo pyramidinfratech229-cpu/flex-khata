@@ -45,11 +45,13 @@ const pickParty = async (page, input, name) => {
   await page.fill(input, name.slice(0, 5));
   await page.locator(`${input}-list li`, { hasText: name }).first().click();
 };
-const fillLine = async (page, n, product, qty) => {
-  const line = page.locator('#ch-lines .line').nth(n);
+// one item line on the challan screen, or on the purchase screen with host 'pu-lines' (rate: override the product's rate)
+const fillLine = async (page, n, product, qty, host = 'ch-lines', rate) => {
+  const line = page.locator(`#${host} .line`).nth(n);
   await line.locator('.l-name').fill(product.slice(0, 6));
   await line.locator('ul li', { hasText: product }).first().click();
   await line.locator('.l-qty').fill(String(qty));
+  if (rate !== undefined) await line.locator('.l-rate').fill(String(rate));
 };
 // the row of one bill in the "Recent challans & invoices" list (a challan row can mention its invoice number too)
 const billRow = (page, no) =>
@@ -190,7 +192,12 @@ test('main flow: party → product → challan → invoice → payment → ledge
     assert.match(await text(page, '#rp-table tbody'), /INV-0001\s+Alpha Signs\s+₹16,521/);
     assert.match(await text(page, '#rp-table tfoot'), /Grand Total\s+₹16,521/);
     await page.click('#rpSeg button[data-r="sales"]');
+    // bill-wise (every entry) by default, monthly summary on request
+    assert.match(await text(page, '#rp-table tbody'), /INV-0001\s+Alpha Signs\s+Sales\s+4,822\s+₹26,521/);
+    assert.match(await text(page, '#rp-table tfoot'), /Grand Total\s+4,822\s+₹26,521/);
+    await page.selectOption('#rp-view', 'month');
     assert.match(await text(page, '#rp-table tfoot'), /Grand Total\s+₹26,521\s+₹26,521/);
+    await page.selectOption('#rp-view', 'all');
     await page.click('#rpSeg button[data-r="ledger"]');
     await pickParty(page, '#rp-cust', 'Alpha Signs');
     const led = await text(page, '#rp-table');
@@ -542,7 +549,7 @@ test('phone layout: bottom tabs and the More menu reach every screen', async () 
   assert.ok(await page.locator('.rail').isHidden());
   await page.click('#tabMore');
   const more = await text(page, '#modalHost');
-  for (const name of ['Customers', 'Products', 'Purchases', 'Stock', 'Cash Book', 'Export', 'Activity Log', 'Settings'])
+  for (const name of ['Parties', 'Products', 'Purchases', 'Stock', 'Cash Book', 'Export', 'Activity Log', 'Settings'])
     assert.ok(more.includes(name), 'More menu should list ' + name);
   await page.click('#modalHost button:has-text("Stock")');
   await page.waitForSelector('#v-stock.on');
@@ -560,18 +567,59 @@ test('other screens: purchases, bulk product import, stock in / out with edit, c
   await page.waitForFunction(() => Object.keys(S.docs).length === 6);
   assert.ok(await page.locator('#st-sample').isEnabled(), 'Remove sample data is available right after loading');
 
-  // purchase bill → Bills Payable
+  // purchase bill by amount only, for a new supplier name → the supplier is created under Sundry Creditors
   await go(page, 'purchases');
   await page.fill('#pu-sup', 'ABC Flex Mart');
   await page.fill('#pu-amt', '50000');
   await page.fill('#pu-paid', '20000');
   await page.click('#pu-save');
-  await page.waitForFunction(() => Object.keys(S.purchases).length === 2);
+  await page.waitForFunction(() => Object.keys(S.purchases).length === 3);
   assert.match(await text(page, '#puTable tbody'), /PB-0001\s+ABC Flex Mart\s+₹50,000\s+₹20,000\s+₹30,000/);
+  const abc = await page.evaluate(() => Object.values(S.customers).find((c) => c.company === 'ABC Flex Mart'));
+  assert.equal(abc.group, 'creditor');
+  // purchase bill with items: 4 rolls × 2411 sq.ft × ₹4.20 = ₹40,504.80 and the rolls go into stock
+  const FLEX = '(Sample) Normal Flex 10 ft Roll 280 GSM';
+  await pickParty(page, '#pu-sup', '(Sample) Flex Supplier Pvt. Ltd.');
+  await page.fill('#pu-ref', 'LP/777');
+  await fillLine(page, 0, FLEX, 4, 'pu-lines', 4.2);
+  assert.equal(await page.inputValue('#pu-amt'), '40504.8');
+  await page.click('#pu-save');
+  await page.waitForFunction(() => Object.keys(S.purchases).length === 4);
+  assert.match(await text(page, '#pu-status'), /LP\/777 saved · goods added to stock/);
+  assert.match(
+    await text(page, '#puTable tbody'),
+    /LP\/777[\s\S]*\(Sample\) Flex Supplier Pvt\. Ltd\.\s+\(Sample\) Normal Flex 10 ft Roll 280 GSM ×4 · 9,644 sq\.ft\s+₹40,505/,
+  );
   await go(page, 'reports');
   await page.click('#rpSeg button[data-r="pay"]');
   assert.match(await text(page, '#rp-table tbody'), /ABC Flex Mart\s+₹30,000/);
-  assert.match(await text(page, '#rp-table tfoot'), /Grand Total\s+₹2,80,000/);
+  assert.match(await text(page, '#rp-table tfoot'), /Grand Total\s+₹4,21,767/); // 2,50,000 + 1,01,262 + 30,000 + 40,505
+  await page.click('#rpSeg button[data-r="purchase"]');
+  assert.match(
+    await text(page, '#rp-table tbody'),
+    /S-PB-02\s+\(Sample\) Flex Supplier Pvt\. Ltd\.\s+LP\/01301\s+\(Sample\) Normal Flex 10 ft Roll 280 GSM ×10\s+24,110\s+₹1,01,262/,
+  );
+  // the supplier's ledger: bills on the credit side, payable balance
+  await page.click('#rpSeg button[data-r="ledger"]');
+  await pickParty(page, '#rp-cust', '(Sample) Flex Supplier Pvt. Ltd.');
+  const sled = await text(page, '#rp-table');
+  assert.match(sled, /By Purchase\s+Purchase\s+LP\/01234\s+₹4,50,000/);
+  assert.match(sled, /To Cash \/ Bank\s+Payment\s+₹2,00,000/);
+  assert.match(sled, /Closing Balance\s+₹3,91,767/);
+  await go(page, 'ledger');
+  await pickParty(page, '#lg-cust', '(Sample) Flex Supplier Pvt. Ltd.');
+  assert.equal(await text(page, '#lg-bal'), '₹3,91,767');
+  assert.match(await text(page, '#lg-bal-l'), /payable/i);
+  // parties screen: both groups, with the right balances
+  await go(page, 'customers');
+  assert.match(
+    await text(page, '#custSummary'),
+    /Sundry Debtors\s+4 parties · receivable ₹83,574\s+Sundry Creditors\s+2 suppliers · payable ₹4,21,767/,
+  );
+  await page.selectOption('#custFilter', 'creditor');
+  assert.match(await text(page, '#custTable tbody'), /ABC Flex Mart\s+Creditor[\s\S]*₹30,000\s+you owe/);
+  assert.doesNotMatch(await text(page, '#custTable tbody'), /New Era Signs/);
+  await page.selectOption('#custFilter', 'all');
 
   // bulk import
   await go(page, 'products');
@@ -584,18 +632,17 @@ test('other screens: purchases, bulk product import, stock in / out with edit, c
   await page.waitForFunction(() => Object.keys(S.products).length === 7);
   assert.match(await text(page, '#prodTable tbody'), /Vinyl Roll 5ft\s+Vinyl\s+3919[\s\S]*1,614[\s\S]*₹14,526/);
 
-  // stock in, stock out, edit the stock in
-  const FLEX = '(Sample) Normal Flex 10 ft Roll 280 GSM';
+  // stock in, stock out, edit the stock in — the 4 rolls bought above are already in (24 counted yesterday + 4)
   const flexRow = () => text(page, `#skTable tbody tr:has-text("${FLEX}")`);
   await go(page, 'stock');
-  assert.match(await flexRow(), /24\s+rolls/);
+  assert.match(await flexRow(), /28\s+rolls/);
   await page.click('button:has-text("+ Stock In")');
   await formReady(page, 'f-prod');
   await page.fill('#f-prod', FLEX);
   await page.fill('#f-qty', '5');
   await page.click('#f-save');
   await page.waitForSelector('#modalHost:empty', { state: 'attached' });
-  assert.match(await flexRow(), /29\s+rolls/);
+  assert.match(await flexRow(), /33\s+rolls/);
   await page.click('button:has-text("Stock Out (not a sale)")');
   await formReady(page, 'f-prod');
   await page.fill('#f-prod', FLEX);
@@ -603,13 +650,13 @@ test('other screens: purchases, bulk product import, stock in / out with edit, c
   await page.selectOption('#f-head', 'Damaged');
   await page.click('#f-save');
   await page.waitForSelector('#modalHost:empty', { state: 'attached' });
-  assert.match(await flexRow(), /28\s+rolls/);
+  assert.match(await flexRow(), /32\s+rolls/);
   await page.locator('#skMoves tbody tr', { hasText: 'Stock In' }).first().locator('button:has-text("Edit")').click();
   await page.waitForSelector('#modalHost h3:has-text("Edit Stock In")');
   await page.fill('#f-qty', '4');
   await page.click('#f-save');
   await page.waitForSelector('#modalHost:empty', { state: 'attached' });
-  assert.match(await flexRow(), /27\s+rolls/);
+  assert.match(await flexRow(), /31\s+rolls/);
   await go(page, 'log');
   assert.match(await text(page, '#logTable tbody tr >> nth=0'), /Edited\s+Stock entry: Stock In · .* — qty 5 → 4/);
 
@@ -630,19 +677,21 @@ test('other screens: purchases, bulk product import, stock in / out with edit, c
   await page.locator('#custTable tbody tr', { hasText: '(Sample) Om Sai Printers' }).locator('button:has-text("Edit")').click();
   await page.click('#modalHost button.danger:has-text("Delete")');
   await page.click('#f-del');
-  await page.waitForFunction(() => Object.keys(S.customers).length === 3);
+  await page.waitForFunction(() => Object.keys(S.customers).length === 5); // 4 sample customers + sample supplier + ABC Flex Mart, less one
   assert.equal(await page.evaluate(() => Object.keys(S.docs).length), 5);
   assert.equal(await page.evaluate(() => Object.keys(S.payments).length), 2);
   await go(page, 'log');
   assert.match(
     await text(page, '#logTable tbody tr >> nth=0'),
-    /Deleted\s+Customer: \(Sample\) Om Sai Printers — deleted together with 1 bills and 1 payments/,
+    /Deleted\s+Party: \(Sample\) Om Sai Printers — deleted together with 1 bills and 1 payments/,
   );
 
-  // remove the samples: everything marked (Sample) goes, the two imported products and the purchase bill stay
+  // remove the samples: everything marked (Sample) goes — including the bill entered for the sample supplier —
+  // the two imported products, the new supplier ABC Flex Mart and its bill stay
   await go(page, 'settings');
   await page.click('#st-sample');
-  await page.waitForFunction(() => Object.keys(S.customers).length === 0);
+  await page.waitForFunction(() => Object.keys(S.customers).length === 1);
+  assert.equal(await page.evaluate(() => Object.values(S.customers)[0].company), 'ABC Flex Mart');
   assert.deepEqual(
     await page.evaluate(() => [
       Object.keys(S.products).length,
@@ -682,7 +731,7 @@ test('single-file build opens straight from disk, with no internet, and keeps it
   const xl = await download(page, () => page.evaluate(() => exportAllLedgers()), 'single.xlsx');
   const wb = XLSX.readFile(xl.file);
   assert.equal(wb.SheetNames[0], 'Summary');
-  assert.equal(wb.SheetNames.length, 5); // summary + one sheet per party
+  assert.equal(wb.SheetNames.length, 6); // summary + one sheet per party (4 customers, 1 supplier)
   await page.reload();
   await page.waitForFunction(() => S.ready === true && Object.keys(S.docs).length === 6);
   await go(page, 'dashboard');
@@ -709,7 +758,7 @@ test('two open tabs stay in step, and saving Settings does not pull a number cou
   const b = await mk();
   await go(a, 'settings');
   await a.click('#st-sample-load');
-  await b.waitForFunction(() => Object.keys(S.docs).length === 6 && Object.keys(S.customers).length === 4);
+  await b.waitForFunction(() => Object.keys(S.docs).length === 6 && Object.keys(S.customers).length === 5);
   await go(b, 'dashboard');
   assert.equal(await text(b, '#t-out'), '₹83,574');
 

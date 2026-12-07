@@ -15,7 +15,7 @@ const S = {
 };
 const VIEWS = [
   ['dashboard', 'Dashboard'],
-  ['customers', 'Customers'],
+  ['customers', 'Parties'],
   ['products', 'Products'],
   ['challan', 'Challan / Invoice'],
   ['payment', 'Payment'],
@@ -60,7 +60,17 @@ const DEF_SETTINGS = {
 const settings = () => Object.assign({}, DEF_SETTINGS, S.settings || {});
 const KIND = { DC: 'Delivery Challan', INV: 'Cash Invoice' };
 const UNITS = { roll: 'per roll', sqft: 'per sq.ft', pcs: 'per piece' };
-const docSqft = (d) => d.items.reduce((a, i) => a + Number(i.sqft || 0), 0);
+// Tally groups: a party who takes goods on credit is a Sundry Debtor (customer); one we buy from on credit is a
+// Sundry Creditor (supplier). Older records have no group and are debtors.
+const GROUPS = { debtor: 'Sundry Debtors', creditor: 'Sundry Creditors' };
+const isCreditor = (c) => !!c && c.group === 'creditor';
+const partyGroup = (c) => (isCreditor(c) ? 'creditor' : 'debtor');
+const docSqft = (d) => (d.items || []).reduce((a, i) => a + Number(i.sqft || 0), 0);
+// the unit word printed on a line: "roll" only when the sq.ft is known; a standee, frame or any item typed
+// without sq.ft is counted in pieces
+function unitLabel(i) {
+  return i.unit === 'sqft' ? 'sq.ft' : i.unit === 'roll' && Number(i.sqft) > 0 ? 'roll' : 'pcs';
+}
 const isDebit = (d) => d.kind === 'INV' || !d.billed; // an unbilled challan counts; once invoiced, the invoice counts
 // goods leave the godown once: on the challan. An invoice made from a challan moves nothing more, so sq.ft and
 // quantity totals skip it (otherwise every challan that is later invoiced would be counted twice).

@@ -2,12 +2,13 @@
 
 Cash accounts for a flex / printing-material business. Everything is in one small web app:
 
-- **Parties and products** — 150–200 products with HSN code, roll size and rate per sq.ft. A 10 ft roll (3.20 m × 70 m) is 2411 sq.ft; type the number of rolls and sq.ft and amount multiply by themselves.
+- **Parties and products** — parties are grouped Tally-style: customers who take goods on credit are **Sundry Debtors**, suppliers you buy from on credit are **Sundry Creditors**. 150–200 products with HSN code, roll size and rate per sq.ft. A 10 ft roll (3.20 m × 70 m) is 2411 sq.ft; type the number of rolls and sq.ft and amount multiply by themselves. Sq.ft is not compulsory: a standee, frame or any item sold by the piece is simply qty × rate.
 - **Delivery challan → cash invoice** — numbered DC-0001, INV-0001…; one click turns a challan into an invoice. PDF for every bill.
 - **Payments with bill-wise allocation** (like Tally "Agst Ref"), numbered receipts RC-0001…, receipt PDF.
 - **Ledger and due reminders** — balance, oldest due, credit days, who is overdue.
-- **Tally-format reports** — Bills Receivable, Bills Payable, Ledger Account, Sales Register, Purchase Register. PDF and Excel.
-- **Stock register (godown)** — stock in, automatic stock out from challans, physical count with shortage flag.
+- **Purchase bills** — every supplier bill is entered with the items bought; the items give the amount, go into the Purchase Register and bring the rolls into stock by themselves. The supplier's ledger shows what you owe.
+- **Tally-format reports** — Bills Receivable, Bills Payable, Ledger Account (customer or supplier), Sales Register and Purchase Register bill-wise (every entry) or as a monthly summary. PDF and Excel.
+- **Stock register (godown)** — stock in from purchase bills, automatic stock out from challans, physical count with shortage flag.
 - **Cash book** — who is holding how much cash, handovers, expenses, bank deposits.
 - **Activity log** — every add / edit / delete with user name and time. Only an Admin can delete.
 - **Backup / restore** as one JSON file, Excel exports of everything.
@@ -38,7 +39,7 @@ These three screens exist so that goods and cash cannot move without a record.
 **Stock**
 
 1. Do one **Physical Count** to enter what is in the godown today (opening stock).
-2. When material arrives, enter **+ Stock In**.
+2. When material arrives, enter the supplier's bill in **Purchases** with the items — the rolls go into stock by themselves and the bill goes to the supplier's account (Sundry Creditors). Use **+ Stock In** only for goods that come without a purchase bill (opening stock, a return from a party).
 3. Every challan or direct invoice reduces the stock by itself. An invoice made from a challan does not reduce it twice.
 4. Count again every week. The app compares your count with the book stock. If rolls are missing it shows **Short** in red, on the Stock screen and on the dashboard, with the value at sale rate.
 5. Goods that leave without a sale (damage, sample) go in **Stock Out (not a sale)** with a reason. Anything else that is missing left without a challan.
@@ -149,6 +150,7 @@ What the cloud tests cover: the real Firebase login against the emulator; sync a
 
 - **PDFs print English letters and numbers only.** A party or product name typed in Hindi / Marathi shows correctly on screen and in Excel, but not in a PDF.
 - **One firm, one book.** There is no financial-year closing; reports take any date range.
+- **Purchase payments** are kept as "paid so far" on each supplier bill; there is no separate payment voucher for suppliers, so the cash book does not show money paid to suppliers.
 - **Cut pieces** (products sold per sq.ft) are stocked in sq.ft on their own; opening a roll for cutting is not linked to the roll's stock. Enter a "Stock Out" for the roll and a "Stock In" in sq.ft if you want both to tally.
 - The bundled Excel library (`xlsx` 0.18.5) is used only to *write* files. Do not start using it to read spreadsheets from outside without updating it.
 - Use Chrome or Edge; that is where the app is tested.

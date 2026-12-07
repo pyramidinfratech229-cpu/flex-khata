@@ -9,6 +9,7 @@ function exportCustomers() {
     [
       [
         'Company',
+        'Group',
         'Contact',
         'Phone',
         'GSTIN',
@@ -28,6 +29,7 @@ function exportCustomers() {
         const l = L[c.id];
         return [
           c.company,
+          GROUPS[partyGroup(c)],
           c.name,
           c.phone,
           c.gst,
@@ -45,7 +47,7 @@ function exportCustomers() {
         ];
       }),
     ],
-    'Customers',
+    'Parties',
   );
 }
 function exportProducts() {
@@ -152,10 +154,10 @@ function exportPayments() {
 }
 function exportAllLedgers() {
   const sheets = [];
-  const sum = [['Party', 'Phone', 'Total Debit', 'Total Credit', 'Balance', 'Oldest due days']];
+  const sum = [['Party', 'Group', 'Phone', 'Total Debit', 'Total Credit', 'Balance', 'Oldest due days']];
   for (const c of Object.values(S.customers).sort((a, b) => a.company.localeCompare(b.company))) {
-    const l = custLedger(c.id);
-    sum.push([c.company, c.phone || '', l.debit, l.credit, l.bal, l.pending.length ? l.days : 0]);
+    const l = partyLedger(c.id);
+    sum.push([c.company, GROUPS[partyGroup(c)], c.phone || '', l.debit, l.credit, l.bal, l.pending.length ? l.days : 0]);
     sheets.push({
       name: c.company.replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31),
       rows: [
