@@ -1,0 +1,9 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": ["firebase.json", "firestore.rules", "**/.*", "**/node_modules/**", "tests/**", "tools/**", "dist/**", "package.json", "package-lock.json", "README.md"],
+    "headers": [{ "source": "**/*.@(html|js|css|webmanifest)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  },
+  "firestore": { "rules": "firestore.rules" },
+  "emulators": { "auth": { "port": 9099 }, "ui": { "enabled": false }, "singleProjectMode": true }
+}

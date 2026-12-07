@@ -1,0 +1,7 @@
+Bundled third-party files (copied by tools/vendor.js):
+jspdf 4.2.1
+jspdf-autotable 5.0.9
+xlsx 0.18.5
+firebase 13.4.0
+@fontsource/mukta 5.3.1
+@fontsource/ibm-plex-mono 5.3.2

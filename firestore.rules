@@ -1,0 +1,27 @@
+rules_version = '2';
+
+// Flex Khata — who may open the books (cloud sync).
+// Only the login emails listed below can read or write anything. Everyone else is refused,
+// even with a valid login. Edit the list, then press "Publish" (or run: firebase deploy --only firestore:rules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function allowed() {
+      return request.auth != null && request.auth.token.email in [
+        'owner@example.com',
+        'staff@example.com'
+      ];
+    }
+
+    // Activity log: can be read and added to, never changed or deleted.
+    match /log/{entry} {
+      allow read, create: if allowed();
+      allow update, delete: if false;
+    }
+
+    // Everything else: customers, products, docs (challans + invoices), payments, purchases, stock, cash, meta.
+    match /{collection}/{id} {
+      allow read, write: if allowed() && collection != 'log';
+    }
+  }
+}

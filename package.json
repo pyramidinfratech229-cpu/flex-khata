@@ -1,0 +1,26 @@
+{
+  "name": "flex-khata",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Cash accounts for a flex / printing-material business: rolls, delivery challan, cash invoice, payments, ledger, Tally-format reports, godown stock check, cash book.",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "vendor": "node tools/vendor.js",
+    "build": "node tools/build-single.js",
+    "format": "prettier --write \"js/*.js\" \"css/app.css\" \"tests/*.js\" \"tools/*.js\"",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test tests/engine.test.js",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e.test.js",
+    "test:cloud": "node --test --test-concurrency=1 tests/cloud.test.js"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/mukta": "^5.3.1",
+    "firebase": "^13.4.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "playwright-core": "^1.63.0",
+    "prettier": "^3.10.2",
+    "xlsx": "^0.18.5"
+  }
+}

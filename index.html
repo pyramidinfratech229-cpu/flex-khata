@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e6b5a">
+<meta name="robots" content="noindex,nofollow">
+<title>Flex Khata</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">Flex Khata<small id="brandSub">Rolls · Challan · Invoice · Ledger</small></div>
+    <nav id="railNav"></nav>
+    <div class="foot" id="railFoot">—</div>
+  </aside>
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <section id="v-dashboard">
+      <div id="dashAlerts"></div>
+      <div class="head"><div><div class="eyebrow" id="todayLabel"></div><h2>Today at a glance</h2></div>
+        <div class="actions"><button class="pri" onclick="newDoc('DC')">+ Challan</button><button class="pri" onclick="newDoc('INV')">+ Invoice</button><button onclick="go('payment')">+ Payment</button><button onclick="go('export')">Export</button><button onclick="go('settings')">Settings</button></div></div>
+      <div class="tiles">
+        <div class="tile bad"><div class="eyebrow">Total Outstanding</div><div class="v num" id="t-out">₹0</div></div>
+        <div class="tile warn"><div class="eyebrow">Overdue Parties</div><div class="v num" id="t-overdue">0</div></div>
+        <div class="tile"><div class="eyebrow">Today's Bills</div><div class="v num" id="t-chal">0</div><div class="small muted num" id="t-chal-amt"></div></div>
+        <div class="tile"><div class="eyebrow">Sq.ft sold today</div><div class="v num" id="t-sqft">0</div><div class="small muted num" id="t-sqft-m"></div></div>
+        <div class="tile good"><div class="eyebrow">Collected Today</div><div class="v num" id="t-coll">₹0</div></div>
+        <div class="tile"><div class="eyebrow">Cash in hand</div><div class="v num" id="t-cash">₹0</div><div class="small muted num" id="t-cash-sub"></div></div>
+      </div>
+      <div class="card flush">
+        <h3>Due Reminders — who owes you</h3>
+        <div class="toolbar"><span class="help">Oldest due first. Credit days are set per customer. Click a row to open the ledger.</span></div>
+        <div id="dueList" class="due-list" style="padding:0 16px 8px"></div>
+      </div>
+      <div class="card flush">
+        <h3>Today's entries</h3>
+        <div class="tablewrap"><table id="todayTable"><thead><tr><th>Type</th><th>No.</th><th>Party</th><th class="r">Sq.ft</th><th class="r">Amount</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- CUSTOMERS -->
+    <section id="v-customers">
+      <div class="head"><div><div class="eyebrow">Parties</div><h2>Customers</h2></div>
+        <div class="actions"><button onclick="exportCustomers()">Excel</button><button class="pri" onclick="openCustomer()">+ New Customer</button></div></div>
+      <div class="card flush">
+        <div class="toolbar"><input type="search" id="custSearch" placeholder="Search by name, company, phone, GSTIN…" oninput="renderCustomers()"><select id="custFilter" onchange="renderCustomers()"><option value="all">All</option><option value="due">With balance</option><option value="overdue">Overdue only</option></select></div>
+        <div class="tablewrap"><table id="custTable"><thead><tr><th>Company / Party</th><th>Contact</th><th class="r">Credit days</th><th class="r">Sq.ft bought</th><th class="r">Balance</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="empty" id="custEmpty" hidden><b>No customers yet</b><span>Click "+ New Customer" above. Enter the company name, phone, GSTIN, address and credit days.</span></div>
+      </div>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section id="v-products">
+      <div class="head"><div><div class="eyebrow">Materials · HSN · Roll size</div><h2>Products</h2></div>
+        <div class="actions"><button onclick="exportProducts()">Excel</button><button onclick="openBulkProducts()">Bulk Import</button><button class="pri" onclick="openProduct()">+ New Product</button></div></div>
+      <div class="card flush">
+        <div class="toolbar"><input type="search" id="prodSearch" placeholder="Search product, type or HSN…" oninput="renderProducts()"><select id="prodType" onchange="renderProducts()"><option value="">All types</option></select></div>
+        <div class="tablewrap"><table id="prodTable"><thead><tr><th>Product</th><th>Type</th><th>HSN</th><th>Sold by</th><th>Roll size</th><th class="r">Sq.ft / roll</th><th class="r">Rate</th><th class="r">Roll price</th><th class="r">Sold</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="empty" id="prodEmpty" hidden><b>No products yet</b><span>Add each flex roll with its standard sq.ft (e.g. 10 ft roll = 2411 sq.ft) and rate per sq.ft. "Bulk Import" takes 150–200 at once.</span></div>
+      </div>
+    </section>
+
+    <!-- CHALLAN / INVOICE -->
+    <section id="v-challan">
+      <div class="head"><div><div class="eyebrow">Cash — no tax invoice</div><h2 id="chalTitle">New Challan</h2></div>
+        <div class="seg" id="kindSeg"><button data-k="DC" onclick="setKind('DC')">Delivery Challan</button><button data-k="INV" onclick="setKind('INV')">Cash Invoice</button></div></div>
+      <div class="card">
+        <div class="grid">
+          <label><span class="req">Number</span><input id="ch-no" class="num" readonly></label>
+          <label><span class="req">Date</span><input type="date" id="ch-date"></label>
+          <label class="wide"><span class="req">Customer / Party</span>
+            <div class="pick"><input id="ch-cust" placeholder="Type party name…" autocomplete="off"><ul id="ch-cust-list" hidden></ul></div>
+            <span class="small muted" id="ch-bal"></span></label>
+          <label><span>Vehicle / Transport</span><input id="ch-vehicle" placeholder="MH 46 AB 1234"></label>
+          <label><span>Delivery address (if different)</span><input id="ch-addr"></label>
+        </div>
+        <div>
+          <div class="eyebrow" style="margin-bottom:6px">Items — enter rolls; sq.ft and amount multiply automatically</div>
+          <div class="line-head"><span>Product</span><span>HSN</span><span>Qty</span><span>Sq.ft/unit</span><span>Total sq.ft</span><span>Rate</span><span style="text-align:right">Amount</span><span></span></div>
+          <div class="lines" id="ch-lines"></div>
+          <div class="row" style="margin-top:8px"><button class="sm" onclick="addLine()">+ Add item</button><span class="help">Qty = rolls (or pcs). Sq.ft/unit comes from the product and can be changed for a short roll. For cut pieces pick a "per sq.ft" product and type the sq.ft as qty.</span></div>
+        </div>
+        <div class="grid">
+          <label class="wide"><span>Note (printed on the document)</span><textarea id="ch-note"></textarea></label>
+        </div>
+        <div class="totals"><table>
+          <tr><td class="muted">Total sq.ft</td><td class="r num" id="ch-sqft">0</td></tr>
+          <tr><td class="muted">Sub-total</td><td class="r num" id="ch-sub">₹0</td></tr>
+          <tr><td class="muted">Discount / Adjust (₹)</td><td class="r"><input type="number" id="ch-disc" value="0" style="width:120px;text-align:right" oninput="recalcLines()"></td></tr>
+          <tr><td class="muted">Freight / Other (₹)</td><td class="r"><input type="number" id="ch-freight" value="0" style="width:120px;text-align:right" oninput="recalcLines()"></td></tr>
+          <tr><td><b>Total</b></td><td class="r num" id="ch-total" style="font-size:20px;font-weight:700">₹0</td></tr>
+        </table></div>
+        <div class="form-foot">
+          <span class="status" id="ch-status"></span>
+          <div class="row end"><button onclick="resetDoc()">Clear</button><button class="pri" id="ch-save" onclick="saveDoc()">Save</button></div>
+        </div>
+      </div>
+      <div class="card flush">
+        <h3>Recent challans &amp; invoices</h3>
+        <div class="toolbar"><input type="search" id="chalSearch" placeholder="Number or party…" oninput="renderDocs()"><select id="chalKind" onchange="renderDocs()"><option value="">All</option><option value="DC">Challans</option><option value="DCopen">Unbilled challans</option><option value="INV">Invoices</option></select><input type="date" id="chalFrom" onchange="renderDocs()"><input type="date" id="chalTo" onchange="renderDocs()"><button class="sm" onclick="exportDocs()">Excel</button></div>
+        <div class="tablewrap"><table id="chalTable"><thead><tr><th>No.</th><th>Date</th><th>Party</th><th>Items</th><th class="r">Sq.ft</th><th class="r">Total</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- PAYMENT -->
+    <section id="v-payment">
+      <div class="head"><div><div class="eyebrow">Collection</div><h2 id="pmTitle">Payment Entry</h2></div></div>
+      <div class="card">
+        <div class="grid">
+          <label class="wide"><span class="req">Customer / Party</span>
+            <div class="pick"><input id="pm-cust" placeholder="Party name…" autocomplete="off"><ul id="pm-cust-list" hidden></ul></div>
+            <span class="small muted" id="pm-bal"></span></label>
+          <label><span>Receipt no.</span><input id="pm-no" class="num" readonly></label>
+          <label><span class="req">Date</span><input type="date" id="pm-date"></label>
+          <label><span class="req">Amount (₹)</span><input type="number" id="pm-amt" min="0" step="1" placeholder="0" oninput="allocSum()"></label>
+          <label><span>Mode</span><select id="pm-mode" onchange="pmModeChanged()"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Adjustment / Return</option></select></label>
+          <label id="pm-recv-wrap"><span>Cash received by</span><select id="pm-recv" onchange="pmRecvTouched=true"></select></label>
+          <label><span>Ref / Note</span><input id="pm-note" placeholder="UPI ref, cheque no., received from…"></label>
+        </div>
+        <div id="pm-alloc-wrap" hidden>
+          <div class="row" style="justify-content:space-between"><div class="eyebrow">Against which bill? (Tally-style Agst Ref)</div><button class="sm" onclick="autoAllocate()">Auto-fill oldest first</button></div>
+          <div class="tablewrap"><table id="pm-alloc"><thead><tr><th>Bill</th><th>Date</th><th class="r">Bill total</th><th class="r">Pending</th><th class="r" style="width:140px">Allocate ₹</th></tr></thead><tbody></tbody></table></div>
+          <div class="row" style="justify-content:flex-end;gap:16px"><span class="small muted">Allocated: <b class="num" id="pm-alloc-sum">₹0</b></span><span class="small muted">On account (unallocated): <b class="num" id="pm-alloc-rest">₹0</b></span></div>
+          <p class="help">Leave a bill blank to keep that money "on account" — it then clears the oldest pending bill automatically.</p>
+        </div>
+        <div class="form-foot"><span class="status" id="pm-status"></span><div class="row end"><button id="pm-cancel" onclick="resetPayment()" hidden>Cancel edit</button><button class="pri" id="pm-save" onclick="savePayment()">Save Payment</button></div></div>
+      </div>
+      <div class="card flush">
+        <h3>Recent payments</h3>
+        <div class="toolbar"><input type="search" id="paySearch" placeholder="Party or note…" oninput="renderPayments()"><button class="sm" onclick="paymentsPDF()">PDF</button><button class="sm" onclick="exportPayments()">Excel</button></div>
+        <div class="tablewrap"><table id="payTable"><thead><tr><th>No.</th><th>Date</th><th>Party</th><th>Mode</th><th>Note</th><th class="r">Amount</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- LEDGER -->
+    <section id="v-ledger">
+      <div class="head"><div><div class="eyebrow">Account</div><h2>Ledger</h2></div>
+        <div class="actions"><button onclick="ledgerPDF()" id="lg-export">PDF</button><button onclick="ledgerXLSX()" id="lg-xlsx">Excel</button><button onclick="copyLedgerText()" id="lg-copy">Copy as text</button></div></div>
+      <div class="card">
+        <label><span>Select customer</span><div class="pick"><input id="lg-cust" placeholder="Party name…" autocomplete="off"><ul id="lg-cust-list" hidden></ul></div></label>
+        <div id="lg-summary" hidden>
+          <div class="tiles">
+            <div class="tile"><div class="eyebrow">Total Billed (Debit)</div><div class="v num" id="lg-debit">₹0</div></div>
+            <div class="tile good"><div class="eyebrow">Total Received (Credit)</div><div class="v num" id="lg-credit">₹0</div></div>
+            <div class="tile bad"><div class="eyebrow">Balance</div><div class="v num" id="lg-bal">₹0</div></div>
+            <div class="tile warn"><div class="eyebrow">Oldest due</div><div class="v num" id="lg-days">—</div></div>
+            <div class="tile"><div class="eyebrow">Sq.ft bought</div><div class="v num" id="lg-sqft">0</div></div>
+          </div>
+          <div class="row" style="margin-top:10px"><span id="lg-info" class="small muted"></span><span style="flex:1"></span><button class="sm" onclick="editCustomerFromLedger()">Edit customer</button><button class="sm" onclick="go('payment',lgCust)">+ Payment</button><button class="sm" onclick="newDoc('DC',lgCust)">+ Challan</button><button class="sm" onclick="newDoc('INV',lgCust)">+ Invoice</button></div>
+        </div>
+      </div>
+      <div class="card flush" id="lg-card" hidden>
+        <div class="tablewrap"><table id="lg-table"><thead><tr><th>Date</th><th>Particulars</th><th class="r">Debit (goods)</th><th class="r">Credit (payment)</th><th class="r">Balance</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card flush" id="lg-pending" hidden>
+        <h3>Unpaid bills (oldest paid first)</h3>
+        <div class="tablewrap"><table id="lg-pend-table"><thead><tr><th>Bill</th><th>Date</th><th class="r">Total</th><th class="r">Received</th><th class="r">Pending</th><th class="r">Days</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- PURCHASES -->
+    <section id="v-purchases">
+      <div class="head"><div><div class="eyebrow">Suppliers · Bills Payable</div><h2 id="puTitle">Purchase Bills</h2></div></div>
+      <div class="card">
+        <div class="grid">
+          <label class="wide"><span class="req">Supplier</span><input id="pu-sup" list="supList" placeholder="PV Media Vision Pvt. Ltd."><datalist id="supList"></datalist></label>
+          <label><span>Supplier's bill no. (optional)</span><input id="pu-ref" placeholder="LP/26-27/01234"></label>
+          <label><span>Our entry no.</span><input id="pu-no" class="num" readonly></label>
+          <label><span class="req">Bill date</span><input type="date" id="pu-date"></label>
+          <label><span>Due date</span><input type="date" id="pu-due"></label>
+          <label><span class="req">Bill amount (₹)</span><input type="number" id="pu-amt" min="0" step="0.01"></label>
+          <label><span>Paid so far (₹)</span><input type="number" id="pu-paid" min="0" step="0.01" value="0"></label>
+          <label class="wide"><span>Note (material, rolls, sq.ft…)</span><input id="pu-note"></label>
+        </div>
+        <div class="form-foot"><span class="status" id="pu-status"></span><div class="row end"><button id="pu-cancel" onclick="resetPurchase()" hidden>Cancel edit</button><button class="pri" id="pu-save" onclick="savePurchase()">Save Bill</button></div></div>
+      </div>
+      <div class="card flush">
+        <h3>Purchase bills</h3>
+        <div class="toolbar"><input type="search" id="puSearch" placeholder="Supplier or ref…" oninput="renderPurchases()"><select id="puFilter" onchange="renderPurchases()"><option value="pending">Pending only</option><option value="all">All</option></select><button class="sm" onclick="purchasesPDF()">PDF</button><button class="sm" onclick="purchasesXLSX()">Excel</button></div>
+        <div class="tablewrap"><table id="puTable"><thead><tr><th>Date</th><th>Ref No.</th><th>Supplier</th><th class="r">Amount</th><th class="r">Paid</th><th class="r">Pending</th><th>Due on</th><th class="r">Overdue</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="empty" id="puEmpty" hidden><b>No purchase bills yet</b><span>Enter supplier bills here; "Bills Payable" report and Purchase Register come from this.</span></div>
+      </div>
+    </section>
+
+    <!-- STOCK (GODOWN) -->
+    <section id="v-stock">
+      <div class="head"><div><div class="eyebrow">Godown · stock in · physical count</div><h2>Stock Register</h2></div>
+        <div class="actions"><button onclick="stockXLSX()">Excel</button><button onclick="openStockEntry('out')">Stock Out (not a sale)</button><button onclick="openStockEntry('in')">+ Stock In</button><button class="pri" onclick="openStockCount()">Physical Count</button></div></div>
+      <div class="tiles">
+        <div class="tile"><div class="eyebrow">Products tracked</div><div class="v num" id="sk-n">0</div></div>
+        <div class="tile"><div class="eyebrow">Rolls in godown (book)</div><div class="v num" id="sk-rolls">0</div><div class="small muted num" id="sk-sqft"></div></div>
+        <div class="tile"><div class="eyebrow">Stock value at sale rate</div><div class="v num" id="sk-val">₹0</div></div>
+        <div class="tile bad"><div class="eyebrow">Short in last count</div><div class="v num" id="sk-short">0</div><div class="small muted num" id="sk-short-val"></div></div>
+      </div>
+      <div class="card flush">
+        <h3>Stock by product</h3>
+        <div class="toolbar"><input type="search" id="skSearch" placeholder="Search product…" oninput="renderStock()"><select id="skFilter" onchange="renderStock()"><option value="tracked">Tracked products</option><option value="short">Short / negative only</option><option value="all">All products</option></select></div>
+        <div class="tablewrap"><table id="skTable"><thead><tr><th>Product</th><th>Last physical count</th><th class="r">Stock in since</th><th class="r">Sold since (challan)</th><th class="r">Other out since</th><th class="r">Book stock now</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="empty" id="skEmpty" hidden><b>Stock is not being tracked yet</b><span>Do one "Physical Count" to enter what is in the godown today. After that every challan reduces the stock by itself, and the next count shows if any roll left the godown without a challan.</span></div>
+      </div>
+      <div class="card flush">
+        <h3>Stock entries</h3>
+        <div class="toolbar"><span class="help">Stock In, Stock Out (damage, sample…) and physical counts. Sales are not typed here — they come from challans and invoices.</span></div>
+        <div class="tablewrap"><table id="skMoves"><thead><tr><th>Date</th><th>Type</th><th>Product</th><th class="r">Qty</th><th>Details</th><th>By</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <h3>Number check</h3>
+        <div class="help" id="skGaps"></div>
+      </div>
+    </section>
+
+    <!-- CASH BOOK -->
+    <section id="v-cash">
+      <div class="head"><div><div class="eyebrow">Who is holding the cash</div><h2>Cash Book</h2></div>
+        <div class="actions"><button onclick="cashPDF()">PDF</button><button onclick="cashXLSX()">Excel</button><button onclick="openCashEntry('in')">+ Other Cash In</button><button onclick="openCashEntry('transfer')">Handover</button><button class="pri" onclick="openCashEntry('out')">Cash Out / Expense</button></div></div>
+      <div class="tiles">
+        <div class="tile good"><div class="eyebrow">Cash in hand (book)</div><div class="v num" id="cb-total">₹0</div></div>
+        <div class="tile"><div class="eyebrow">Cash received today</div><div class="v num" id="cb-in">₹0</div></div>
+        <div class="tile"><div class="eyebrow">Cash paid out today</div><div class="v num" id="cb-out">₹0</div></div>
+      </div>
+      <div class="card flush">
+        <h3>Cash with each person</h3>
+        <div class="toolbar"><span class="help">Every cash payment is recorded in the name of the person who received it. It stays in that name until the person hands it over, deposits it or spends it with an entry here.</span></div>
+        <div class="tablewrap"><table id="cbHolders" style="min-width:420px"><thead><tr><th>Person</th><th class="r">Cash received</th><th class="r">Given / spent</th><th class="r">Holding now</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card flush">
+        <h3>Cash book</h3>
+        <div class="toolbar"><label><span>From</span><input type="date" id="cb-from" onchange="renderCash()"></label><label><span>To</span><input type="date" id="cb-to" onchange="renderCash()"></label><label><span>Person</span><select id="cb-holder" onchange="renderCash()"></select></label></div>
+        <div class="tablewrap"><table id="cbTable"><thead><tr><th>Date</th><th>Particulars</th><th>Person</th><th class="r">Cash in</th><th class="r">Cash out</th><th class="r">Balance</th><th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section id="v-reports">
+      <div class="head"><div><div class="eyebrow">Tally-style</div><h2>Reports</h2></div>
+        <div class="actions"><button onclick="reportPDF()">PDF</button><button onclick="reportXLSX()">Excel</button></div></div>
+      <div class="card">
+        <div class="row">
+          <div class="seg" id="rpSeg"><button data-r="recv" class="on" onclick="setReport('recv')">Bills Receivable</button><button data-r="pay" onclick="setReport('pay')">Bills Payable</button><button data-r="ledger" onclick="setReport('ledger')">Ledger Account</button><button data-r="sales" onclick="setReport('sales')">Sales Register</button><button data-r="purchase" onclick="setReport('purchase')">Purchase Register</button></div>
+        </div>
+        <div class="row">
+          <label><span>From</span><input type="date" id="rp-from" onchange="renderReport()"></label>
+          <label><span>To</span><input type="date" id="rp-to" onchange="renderReport()"></label>
+          <label id="rp-party-wrap" hidden><span>Party</span><div class="pick"><input id="rp-cust" placeholder="Party name…" autocomplete="off"><ul id="rp-cust-list" hidden></ul></div></label>
+          <label id="rp-sort-wrap"><span>Sort</span><select id="rp-sort" onchange="renderReport()"><option value="date">Date</option><option value="party">Party</option><option value="overdue">Most overdue</option><option value="amount">Amount</option></select></label>
+        </div>
+      </div>
+      <div class="card flush">
+        <div id="rp-head" style="padding:14px 16px 0;text-align:center"></div>
+        <div class="tablewrap"><table id="rp-table"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+      </div>
+    </section>
+
+    <!-- EXPORT -->
+    <section id="v-export">
+      <div class="head"><div><div class="eyebrow">Backup · Google Sheets</div><h2>Export &amp; Reports</h2></div></div>
+      <div class="card">
+        <h3>Day report</h3>
+        <p class="help">Pick a date or range — every challan/invoice line (product, HSN, rolls, sq.ft, rate) and every payment for those days, as an Excel file (two sheets) or a PDF. Totals add each delivery once: an invoice made from a challan is listed but not added again.</p>
+        <div class="row"><label><span>From</span><input type="date" id="ex-from"></label><label><span>To</span><input type="date" id="ex-to"></label><button class="pri" onclick="exportDayReport()" style="align-self:flex-end">Day Report Excel</button><button onclick="dayReportPDF()" style="align-self:flex-end">Day Report PDF</button></div>
+      </div>
+      <div class="card">
+        <h3>Excel exports</h3>
+        <div class="row"><button onclick="exportCustomers()">Customers + Balances</button><button onclick="exportProducts()">Products + HSN</button><button onclick="exportDocs(true)">All Challans &amp; Invoices (lines)</button><button onclick="exportPayments()">All Payments</button><button onclick="exportPurchases()">All Purchases</button><button onclick="exportAllLedgers()">All Ledgers (one file)</button></div>
+      </div>
+      <div class="card">
+        <h3>Full backup</h3>
+        <p class="help">The JSON backup holds all your data. Use "Restore" to load it back. Restore never overwrites existing records — it only adds what is missing.</p>
+        <div class="row"><button onclick="exportBackup()">Backup JSON download</button><label style="flex-direction:row;align-items:center;gap:8px"><span>Restore:</span><input type="file" id="restoreFile" accept=".json" onchange="restoreBackup(this)"></label></div>
+        <span class="status" id="ex-status"></span>
+        <p class="help" id="dataInfo"></p>
+      </div>
+    </section>
+
+    <!-- ACTIVITY LOG -->
+    <section id="v-log">
+      <div class="head"><div><div class="eyebrow">Who did what, and when</div><h2>Activity Log</h2></div>
+        <div class="actions"><button onclick="logXLSX()">Excel</button></div></div>
+      <div class="banner" id="logHint" hidden><span>No users are set up, so entries carry no name. Add each person in Settings → Users &amp; login to see who did what.</span><button class="sm" onclick="go('settings')">Open Settings</button></div>
+      <div class="card flush">
+        <div class="toolbar"><input type="search" id="logSearch" placeholder="Search user, bill number, party…" oninput="renderLog()"><select id="logAction" onchange="renderLog()"><option value="">All actions</option><option value="add">Added</option><option value="edit">Edited</option><option value="delete">Deleted</option><option value="info">Other</option></select></div>
+        <div class="tablewrap"><table id="logTable"><thead><tr><th>When</th><th>User</th><th>Action</th><th>Details</th></tr></thead><tbody></tbody></table></div>
+        <div class="empty" id="logEmpty" hidden><b>No activity yet</b><span>Every bill, payment, stock or cash entry that is added, edited or deleted is listed here with the user's name and the time. Entries cannot be removed from this screen.</span></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="v-settings">
+      <div class="head"><div><div class="eyebrow">Setup</div><h2>Settings</h2></div></div>
+      <div class="card">
+        <h3>Your firm (printed on challan &amp; invoice)</h3>
+        <div class="grid">
+          <label class="wide"><span>Firm name</span><input id="st-name"></label>
+          <label class="wide"><span>Address</span><textarea id="st-addr"></textarea></label>
+          <label><span>Phone</span><input id="st-phone"></label>
+          <label><span>GSTIN (optional)</span><input id="st-gst"></label>
+          <label><span>Challan prefix</span><input id="st-prefix" placeholder="DC"></label>
+          <label><span>Next challan number</span><input type="number" id="st-next" min="1" class="num"></label>
+          <label><span>Invoice prefix</span><input id="st-iprefix" placeholder="INV"></label>
+          <label><span>Next invoice number</span><input type="number" id="st-inext" min="1" class="num"></label>
+          <label><span>Receipt prefix</span><input id="st-rprefix" placeholder="RC"></label>
+          <label><span>Next receipt number</span><input type="number" id="st-rnext" min="1" class="num"></label>
+          <label><span>Default credit days</span><input type="number" id="st-credit" min="0" class="num"></label>
+          <label><span>Bank / UPI details (printed on invoice)</span><input id="st-bank" placeholder="UPI: name@bank · A/c … IFSC …"></label>
+          <label class="wide"><span>People who handle cash, besides "Office" and the users below (names separated by commas)</span><input id="st-holders" placeholder="e.g. Partner A, Partner B, Driver"></label>
+          <label class="wide"><span>Default note</span><textarea id="st-note"></textarea></label>
+        </div>
+        <div class="form-foot"><span class="status" id="st-status"></span><button class="pri" onclick="saveSettings()">Save</button></div>
+      </div>
+      <div class="card">
+        <h3>Users &amp; login</h3>
+        <p class="help">Add the people who will use this app. Each gets a name and a 4–6 digit PIN; the app asks for it on open and records who made each entry. <b>Admin</b> can delete entries and change settings and users. <b>Staff</b> can add and edit entries only. Leave empty for no login.</p>
+        <p class="help" id="usersLocked" hidden>Only an Admin can see and change the users.</p>
+        <div id="usersCard" style="display:flex;flex-direction:column;gap:12px">
+        <div class="tablewrap"><table id="usersTable" style="min-width:0"><thead><tr><th>Name</th><th>PIN</th><th>Role</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="row"><input id="u-name" placeholder="Name" style="max-width:200px"><input id="u-pin" placeholder="4-digit PIN" maxlength="6" style="max-width:140px" class="num"><select id="u-role" style="max-width:150px"><option>Staff</option><option>Admin</option></select><button class="sm" onclick="addUser()">+ Add user</button></div>
+        <div class="form-foot"><span class="status" id="u-status"></span><button class="pri" onclick="saveUsers()">Save users</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Sample data</h3>
+        <p class="help">Load a few "(Sample)" customers, flex rolls, bills, stock and cash entries to see how the app works. Remove them before entering your own data.</p>
+        <div class="row"><button id="st-sample-load" onclick="loadSamples()">Load sample data</button><button class="danger" id="st-sample" onclick="removeSamples()">Remove sample data</button><span class="status" id="st-sample-status"></span></div>
+      </div>
+    </section>
+  </main>
+</div>
+<nav class="tabbar" id="tabBar"></nav>
+<div id="modalHost"></div>
+<div id="toastHost"></div>
+<div id="loginHost"></div>
+<div id="authHost"></div>
+
+<!-- PDF and Excel libraries (bundled, work without internet) -->
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/jspdf.plugin.autotable.min.js"></script>
+<script src="vendor/xlsx.mini.min.js"></script>
+
+<!-- the app: config first, start-up last -->
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/core.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/data.js"></script>
+<script src="js/views.js"></script>
+<script src="js/customers.js"></script>
+<script src="js/products.js"></script>
+<script src="js/bills.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/payments.js"></script>
+<script src="js/ledger.js"></script>
+<script src="js/purchases.js"></script>
+<script src="js/stock.js"></script>
+<script src="js/cash.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/export.js"></script>
+<script src="js/users.js"></script>
+<script src="js/log.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/samples.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>
