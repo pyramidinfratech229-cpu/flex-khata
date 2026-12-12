@@ -65,7 +65,7 @@ function pdfFooter(doc) {
 }
 async function pdfSave(doc, name) {
   pdfFooter(doc);
-  saveFile(name, doc.output('arraybuffer'), 'application/pdf');
+  return saveFile(name, doc.output('arraybuffer'), 'application/pdf');
 }
 function tablePDF({ title, sub, period, head, rows, foot, name, right = [], widths = {} }) {
   const doc = pdfStart();
@@ -97,7 +97,7 @@ async function xlsxSave(name, sheets) {
     XLSX.utils.book_append_sheet(wb, ws, sheetName(wb, sh.name));
   }
   const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-  saveFile(name, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  return saveFile(name, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 const firmRows = (title, period) => {
   const s = settings();
