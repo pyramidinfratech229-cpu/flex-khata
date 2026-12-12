@@ -77,14 +77,20 @@ const isDebit = (d) => d.kind === 'INV' || !d.billed; // an unbilled challan cou
 const movesGoods = (d) => !(d.kind === 'INV' && d.fromChallan && S.docs[d.fromChallan]);
 
 /* ---------- nav ---------- */
+// the claude.ai artifact viewer keeps #settings for itself, so the Settings screen lives at #setup
+// (an old #settings link still opens it)
+const HASH_OF = { settings: 'setup' };
+const VIEW_OF = { setup: 'settings' };
+const hashOf = (v) => HASH_OF[v] || v;
 let pendingArg;
 function go(v, arg) {
   pendingArg = arg;
-  if ('#' + v === location.hash) route();
-  else location.hash = '#' + v;
+  if ('#' + hashOf(v) === location.hash) route();
+  else location.hash = '#' + hashOf(v);
 }
 function route() {
-  const v = (location.hash || '#dashboard').slice(1);
+  const h = (location.hash || '#dashboard').slice(1);
+  const v = VIEW_OF[h] || h;
   const ok = VIEWS.some((x) => x[0] === v) ? v : 'dashboard';
   document.querySelectorAll('.main>section').forEach((s) => s.classList.toggle('on', s.id === 'v-' + ok));
   document.querySelectorAll('#railNav a,#tabBar a').forEach((a) => a.classList.toggle('on', a.dataset.v === ok));
@@ -102,7 +108,7 @@ function route() {
   renderAll();
 }
 function buildNav() {
-  const mk = (v) => `<a href="#${v[0]}" data-v="${v[0]}">${v[1]}<span class="pill" data-pill="${v[0]}" hidden></span></a>`;
+  const mk = (v) => `<a href="#${hashOf(v[0])}" data-v="${v[0]}">${v[1]}<span class="pill" data-pill="${v[0]}" hidden></span></a>`;
   $('railNav').innerHTML = VIEWS.map(mk).join('');
   $('tabBar').innerHTML =
     [

@@ -283,21 +283,51 @@ function askDelete(kind, id) {
 }
 
 /* ---------- file download ---------- */
-function saveFile(name, data, mime) {
+// Inside the claude.ai artifact viewer a plain <a download> click is ignored, so there the file goes through the
+// viewer's own "downloads" service. Everywhere else (the HTML file in Chrome, a hosted copy) the normal link is used.
+let dlService;
+function artifactDownloads() {
+  if (dlService === undefined) {
+    const c = window.claude;
+    dlService = c && typeof c.use === 'function' ? Promise.resolve(c.use('downloads')).catch(() => null) : null;
+  }
+  return dlService;
+}
+function linkDownload(name, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+async function saveFile(name, data, mime) {
+  name = String(name).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_'); // a bill no. like DC/12 must not become a folder
   try {
     const blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    const svc = await artifactDownloads();
+    if (svc) {
+      try {
+        await svc.save({ filename: name, data: blob });
+      } catch (e) {
+        console.error(e);
+        if (e && e.code === 'declined') toast('Download cancelled');
+        else if (e && e.code === 'rate_limited') toast('Too many downloads at once — wait a moment and try again');
+        else
+          toast(
+            'Download failed (' + ((e && (e.code || e.message)) || 'error') + '). Open the Flex Khata HTML file in Chrome to download.',
+          );
+        return false;
+      }
+    } else linkDownload(name, blob);
     toast(name + ' downloaded');
+    return true;
   } catch (e) {
     console.error(e);
     toast('Download failed: ' + e.message);
+    return false;
   }
 }
 const dl = (name, text) => saveFile(name, text, 'application/json');
